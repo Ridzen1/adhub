@@ -1,0 +1,34 @@
+<?php
+
+/**
+ * MODÈLE DE CONFIGURATION DES DISTRIBUTEURS — À COPIER EN distributeurs.local.php.
+ *
+ * Contient des mots de passe : ne jamais versionner ni envoyer ce fichier.
+ * Sur o2switch, après l'avoir créé : droits 600 (lisible par le compte seul).
+ *
+ * Un bloc par compte MyPizzaDoor (https://prod.mypizzadoor-pro.com).
+ * 'project_id' : la société ADHUB qui reçoit toutes les machines du compte
+ * (id de l'URL du tableau de bord, project_dashboard.php?id=33).
+ * Plusieurs comptes peuvent pointer vers la même société : leurs machines s'additionnent.
+ * 'machines' (facultatif) : envoyer une machine précise ailleurs, [numéro => id société].
+ */
+
+return [
+    'mypizzadoor_accounts' => [
+        [
+            'label'      => 'Pizzas',
+            'email'      => 'email@exemple.fr',
+            'password'   => 'A_REMPLACER',
+            'project_id' => 0,
+        ],
+        // [
+        //     'label'      => 'Paninis / tacos / burritos 1',
+        //     'email'      => 'email@exemple.fr',
+        //     'password'   => 'A_REMPLACER',
+        //     'project_id' => 0,
+        // ],
+    ],
+
+    // Optionnel : journal dans un fichier en plus de la sortie du cron
+    // 'log_file' => '/home/TONUSER/logs/distributeurs.log',
+];

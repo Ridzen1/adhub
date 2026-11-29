@@ -3,6 +3,7 @@ require_once __DIR__ . '/../inc/access.php';
 require_once __DIR__ . '/../inc/projects.php';
 require_once __DIR__ . '/../inc/financials.php';
 require_once __DIR__ . '/../inc/daily.php';
+require_once __DIR__ . '/../inc/distributeurs.php';
 require_once __DIR__ . '/../inc/periodes.php';
 require_once __DIR__ . '/../inc/indicateurs.php';
 require_once __DIR__ . '/../inc/objectifs.php';
@@ -209,7 +210,7 @@ require __DIR__ . '/../inc/layout_header.php';
                   . ($projection ? '<span>Projection ' . eur_court($projection) . '</span>' : ''),
         ]) ?>
     <?php if ($compMois['actuel']['couverts'] > 0): ?>
-      <?= kpi('Couverts du mois', number_format($compMois['actuel']['couverts'], 0, ',', "\u{202F}"), [
+      <?= kpi(societe_a_distributeurs($id) ? 'Ventes du mois' : 'Couverts du mois', number_format($compMois['actuel']['couverts'], 0, ',', "\u{202F}"), [
             'icon' => 'users',
             'foot' => 'Panier moyen <strong class="text-body">' . eur($compMois['actuel']['ticket_moyen'], 2) . '</strong>'
                     . ($compMois['n1_disponible'] ? ' ' . delta($compMois['var_ticket']) : ''),
@@ -253,7 +254,7 @@ require __DIR__ . '/../inc/layout_header.php';
       <span class="legend-inline">
         <span><i style="background:var(--ad-blue)"></i>30 derniers jours</span>
         <span><i style="background:var(--ad-chart-grey)"></i>Même jour N-1</span>
-        <a href="/pages/analyse_caisse.php?id=<?= $id ?>" class="ms-2">Analyse détaillée →</a>
+        <a href="/pages/<?= societe_a_distributeurs($id) ? 'analyse_distributeurs' : 'analyse_caisse' ?>.php?id=<?= $id ?>" class="ms-2">Analyse détaillée →</a>
       </span>
     </div>
     <div class="card-body">

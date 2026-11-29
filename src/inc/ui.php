@@ -275,12 +275,16 @@ function company_header(array $project, string $actif, string $actions = '', str
     $type->execute(['id' => $project['project_type_id']]);
     $t = $type->fetch() ?: ['code' => null, 'label' => ''];
     $resto = $t['code'] === 'restauration_exploitation';
+    require_once __DIR__ . '/distributeurs.php';
+    $distrib = societe_a_distributeurs($id);
 
     $onglets = [
         'dashboard' => ['Tableau de bord', '/pages/project_dashboard.php', 'dashboard'],
     ];
-    if ($resto) {
-        $onglets['analyse']   = ['Analyse des ventes', '/pages/analyse_caisse.php', 'dashboard'];
+    if ($resto || $distrib) {
+        // Distributeurs automatiques : leur propre page d'analyse (machines, recettes, pertes)
+        $onglets['analyse']   = $distrib ? ['Ventes des distributeurs', '/pages/analyse_distributeurs.php', 'dashboard']
+                                         : ['Analyse des ventes', '/pages/analyse_caisse.php', 'dashboard'];
         $onglets['evolution'] = ['Évolution', '/pages/evolution.php', 'dashboard'];
         $onglets['saisie']    = ['Saisie quotidienne', '/pages/saisie_quotidienne.php', 'dashboard'];
         $onglets['objectifs'] = ['Objectifs', '/pages/objectifs.php', 'dashboard'];

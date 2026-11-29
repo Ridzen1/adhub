@@ -333,6 +333,37 @@ arrivent, `cron/sync_api.php` prend le relais.
 à pointer depuis un `caisses.local.php` de test (comptes `bellevue@test.fr` / `test123` et
 `come@test.fr` / `popina123`).
 
+## Distributeurs automatiques : synchronisation MyPizzaDoor
+
+Les distributeurs (pizzas, paninis, tacos, burritos) sont gérés sur le back-office MyPizzaDoor
+(https://prod.mypizzadoor-pro.com, éditeur Adial). Il n'y a pas d'API publique : le script
+`src/cron/distributeurs/mypizzadoor_sync.php` se connecte avec les identifiants du back-office et lit
+le même serveur de données que le site (`gdp.api.prod.adial-services.com`).
+
+Chaque nuit, pour chaque compte et chaque machine :
+- ventes consolidées du jour : CA TTC et HT, remises, CB sur la machine / CB en ligne, produits
+  vendus par recette, vendus froids, périmés et invendus (tables `distributeur_jours`, `distributeur_produits`) ;
+- détail des ventes à la minute (table `distributeur_ventes`) : ventes par heure, ticket moyen.
+
+Toutes les machines d'une société (même venues de plusieurs comptes) sont additionnées dans
+`daily_entries` (source `api`, « couverts » = nombre de ventes) : tableau de bord, évolution et
+objectifs fonctionnent sans changement. L'onglet « Ventes des distributeurs » remplace « Analyse des
+ventes » pour ces sociétés (`pages/analyse_distributeurs.php`).
+
+### Installation
+1. Passer la migration `database/029_distributeurs.sql`.
+2. Copier `src/config/distributeurs.local.php.exemple` en `distributeurs.local.php` (droits 600),
+   un bloc par compte MyPizzaDoor avec l'id de la société ADHUB (`project_id`).
+3. Charger l'historique : `php ~/adhub.fr/cron/distributeurs/mypizzadoor_sync.php 2026-01-01 2026-11-29`.
+4. Cron quotidien :
+   `45 5 * * * /usr/local/bin/php ~/adhub.fr/cron/distributeurs/mypizzadoor_sync.php >/dev/null 2>&1`
+   (sans date : les 3 derniers jours, une nuit manquée se rattrape seule).
+
+### Tester sans les vrais comptes
+`php -S 127.0.0.1:8098 mock/mypizzadoor/router.php`, puis une config avec
+`'mypizzadoor_api' => 'http://127.0.0.1:8098/'` et le compte `pizzas@test.fr` / `test123`
+(variable `DISTRIBUTEURS_CONFIG` pour pointer vers cette config).
+
 ## Comptabilité : import Pennylane
 
 > **Abandonné le 28/11/2026** : l'onglet Comptabilité et le menu Import Pennylane sont retirés
