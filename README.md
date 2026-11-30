@@ -287,6 +287,14 @@ le journal l'indique par « ↪ caisse ouverte le … : ventes du … ». Pour c
 importée, relancer la synchro en commençant la veille du jour vide
 (`php cron/caisses/popina_sync.php 2026-11-14 2026-11-15`).
 
+**Popina, Z fermé après la fenêtre de 3 jours** : Popina ne donne un Z qu'une fois la caisse
+fermée, et le range au jour de son ouverture. Une caisse rouverte le vendredi soir et fermée le
+lundi soir (restaurant fermé le week-end) n'apparaît donc qu'à l'export du vendredi, que la
+synchro de nuit ne relisait plus : le service du lundi n'était jamais importé. Sans date, le script
+demande maintenant aussi un export Comptabilité des 31 derniers jours (`POPINA_JOURS_CONTROLE`) et
+reprend chaque journée dont le Z manque en base ou n'a plus le même montant (journal :
+« Z du … absent ou modifié depuis l'import, journée reprise »).
+
 **L'Addition depuis le 20/11/2026** : l'ancienne route `reporting-api…/dataExport/getOrderLines/`
 a été supprimée par L'Addition (erreur 404). Le script se connecte toujours avec les mêmes
 identifiants, puis télécharge l'export Excel « Lignes de ventes » du nouveau reporting
