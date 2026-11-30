@@ -22,9 +22,10 @@ if ($chemin === '/token') {
     if (getenv('MOCK_TOTP') && !preg_match('/^\d{6}$/', (string) ($c['totp_code'] ?? ''))) out(401, ['requires_totp' => true]);
     out(200, ['access_token' => 'jwt_test', 'id_compte' => 1, 'role' => []]);
 }
-if (in_array($chemin, ['/banks', '/transactions'], true)) {
-    if ($_SERVER['REQUEST_METHOD'] !== 'GET') out(405, ['error' => 'Lecture seule dans le mock']);
-    if (($_SERVER['HTTP_AUTHORIZATION'] ?? '') !== 'Bearer jwt_test') out(401, ['error' => 'Non connecté']);
+if (in_array($chemin, ['/banks', '/transactions', '/mcp'], true)) {
+    $mcp = $chemin === '/mcp';
+    if ($_SERVER['REQUEST_METHOD'] !== ($mcp ? 'POST' : 'GET')) out(405, ['error' => 'Méthode refusée dans le mock']);
+    if (($_SERVER['HTTP_AUTHORIZATION'] ?? '') !== ($mcp ? 'Bearer qmcp_test' : 'Bearer jwt_test')) out(401, ['error' => 'Authorization Bearer header manquant']);
     // [id, unique_id, profil, banque, nom, solde, statut]
     $comptes = [
         [501, 'lx-hd-1', 9699, 'Crédit Agricole', 'Compte courant SCI HALLES HOTEL DIEU', '12450.32', 'active'],
@@ -49,6 +50,31 @@ if (in_array($chemin, ['/banks', '/transactions'], true)) {
         $ops[] = ['id' => 900000 + $i, 'unique_account_id' => $c[1], 'date_transac' => date('Y-m-d', $t - intdiv($i, 3) * 86400) . 'T00:00:00',
                   'description' => $entree ? 'VIR LOYER LOCATAIRE ' . ($i % 5) : ['PRLV EDF', 'CB LEROY MERLIN', 'ECHEANCE PRET', 'FRAIS BANCAIRES'][$i % 4],
                   'montant' => $entree ? 650 + $i % 7 * 10 : -(40 + $i % 11 * 15.5), 'balances' => [], 'id_transaction' => null];
+    }
+    if ($mcp) {
+        // Serveur MCP officiel (JSON-RPC) : list_banks et list_transactions, pagination limit/offset
+        $rq = json_decode(file_get_contents('php://input'), true) ?: [];
+        if (!isset($rq['id'])) { http_response_code(202); exit; }
+        header('Mcp-Session-Id: mock-session');
+        $rep = fn($r) => out(200, ['jsonrpc' => '2.0', 'id' => $rq['id'], 'result' => $r]);
+        if (($rq['method'] ?? '') === 'initialize') $rep(['serverInfo' => ['name' => 'qalimo-mcp'], 'capabilities' => ['tools' => new stdClass()]]);
+        $a = $rq['params']['arguments'] ?? [];
+        $nom = $rq['params']['name'] ?? '';
+        if ($nom === 'list_banks') {
+            $items = array_map(fn($c) => ['id' => $c[0], 'nom' => $c[4], 'iban_last4' => (string) $c[0], 'montant' => (float) $c[5],
+                'date_maj' => '2026-11-30T04:57:00', 'status' => $c[6] === 'active' ? 1 : 2, 'id_profile' => $c[2]], $comptes);
+        } elseif ($nom === 'list_transactions') {
+            $uid = null;
+            foreach ($comptes as $c) if ($c[0] === (int) ($a['bank_id'] ?? 0)) $uid = $c[1];
+            $items = array_values(array_map(fn($o) => ['id' => $o['id'], 'date' => substr($o['date_transac'], 0, 10), 'montant' => $o['montant'],
+                'description' => $o['description'], 'linked' => false], array_filter($ops, fn($o) => $uid === null || $o['unique_account_id'] === $uid)));
+        } else {
+            $rep(['isError' => true, 'content' => [['type' => 'text', 'text' => "Outil inconnu : $nom"]]]);
+        }
+        $lim = (int) ($a['limit'] ?? 50); $off = (int) ($a['offset'] ?? 0);
+        $page = ['total_count' => count($items), 'limit' => $lim, 'offset' => $off, 'has_more' => $off + $lim < count($items),
+                 'notice' => 'Mock', 'items' => array_slice($items, $off, $lim)];
+        $rep(['content' => [['type' => 'text', 'text' => json_encode($page, JSON_UNESCAPED_UNICODE)]]]);
     }
     if (!empty($_GET['date_min'])) $ops = array_values(array_filter($ops, fn($o) => substr($o['date_transac'], 0, 10) >= $_GET['date_min']));
     $pp = (int) ($_GET['per_page'] ?? 100);
