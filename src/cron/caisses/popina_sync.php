@@ -199,10 +199,11 @@ function itemType(string $cat): string
 
 // ----------------------------------------------------------------- enregistrement
 
-function saveItems(PDO $pdo, int $etab, string $day, array $rows): array
+function saveItems(PDO $pdo, int $etab, string $day, array $rows, array $jours = []): array
 {
     $c = ITEM_COLS;
-    $pdo->prepare('DELETE FROM popina_lignes WHERE id_etablissement = ? AND jour_caisse = ?')->execute([$etab, $day]);
+    [$where, $params] = popinaZonePurge('ouverture_caisse', $etab, $day, array_keys($jours));
+    $pdo->prepare("DELETE FROM popina_lignes WHERE $where")->execute($params);
     $ins = $pdo->prepare(
         'INSERT INTO popina_lignes
           (id_etablissement, jour_caisse, ouverture_caisse, num_ligne, ticket_id, ticket_date, num_fiscal, salle, table_nom,
@@ -216,8 +217,9 @@ function saveItems(PDO $pdo, int $etab, string $day, array $rows): array
         if (($r[0] ?? '') === 'Total' || ($r[2] ?? null) === null || $r[2] === '') continue; // ligne de total général / vide
         $type = itemType((string) ($r[$c['cat']] ?? ''));
         $n++;
+        $ouvLigne = frDate($r[$c['caisse']] ?? null);
         $ins->execute([
-            $etab, $day, frDate($r[$c['caisse']] ?? null), $n,
+            $etab, $jours[$ouvLigne ?? ''] ?? $day, $ouvLigne, $n,
             (int) $r[$c['ticket_id']], frDate($r[$c['ticket_date']] ?? null),
             ($r[$c['fiscal']] ?? '') === '' ? null : (string) $r[$c['fiscal']],
             $r[$c['salle']] ?? null, ($r[$c['table']] ?? '') === '' ? null : (string) $r[$c['table']],
@@ -245,7 +247,7 @@ function saveItems(PDO $pdo, int $etab, string $day, array $rows): array
  * Les colonnes varient selon le restaurant (taux de TVA, modes de paiement, salles, catégories),
  * d'où une lecture par nom de groupe plutôt que par position.
  */
-function saveAccounting(PDO $pdo, int $etab, string $day, array $rows): array
+function saveAccounting(PDO $pdo, int $etab, string $day, array $rows, array $jours = []): array
 {
     if (count($rows) < 3) return ['caisses' => 0, 'net' => 0.0];
     $groups = [];
@@ -256,9 +258,10 @@ function saveAccounting(PDO $pdo, int $etab, string $day, array $rows): array
     }
     $subs = array_map(fn($s) => trim((string) $s), $rows[1]);
 
-    $pdo->prepare('DELETE FROM popina_caisses WHERE id_etablissement = ? AND jour_caisse = ?')->execute([$etab, $day]);
-    $pdo->prepare('DELETE FROM popina_caisses_paiements WHERE id_etablissement = ? AND jour_caisse = ?')->execute([$etab, $day]);
-    $pdo->prepare('DELETE FROM popina_caisses_tva WHERE id_etablissement = ? AND jour_caisse = ?')->execute([$etab, $day]);
+    [$where, $params] = popinaZonePurge('ouverture', $etab, $day, array_keys($jours));
+    foreach (['popina_caisses', 'popina_caisses_paiements', 'popina_caisses_tva'] as $table) {
+        $pdo->prepare("DELETE FROM $table WHERE $where")->execute($params);
+    }
 
     $insC = $pdo->prepare('INSERT INTO popina_caisses (id_etablissement, jour_caisse, ouverture, fermeture, appareil,
         brut_ttc, brut_ht, brut_tva, reductions_ttc, net_ttc, net_ht, net_tva, pourboires, couverts, commandes,
@@ -286,8 +289,9 @@ function saveAccounting(PDO $pdo, int $etab, string $day, array $rows): array
             }
         }
         $ouv = frDate((string) $r[0]);
+        $jourZ = $jours[$ouv ?? ''] ?? $day;
         $insC->execute([
-            $etab, $day, $ouv, frDate((string) ($r[2] ?? '')), $r[4] ?? null,
+            $etab, $jourZ, $ouv, frDate((string) ($r[2] ?? '')), $r[4] ?? null,
             f($get('Total Brut', 'TTC')), f($get('Total Brut', 'HT')), f($get('Total Brut', 'Taxe')),
             f($get('Total réductions', 'TTC')),
             f($get('Total Net', 'TTC')), f($get('Total Net', 'HT')), f($get('Total Net', 'Taxe')),
@@ -297,15 +301,71 @@ function saveAccounting(PDO $pdo, int $etab, string $day, array $rows): array
             f($get('Mouvements', 'Montant')), f($get('Ecart', 'Montant')),
             json_encode($detail, JSON_UNESCAPED_UNICODE),
         ]);
-        foreach ($pay as $mode => $montant) $insP->execute([$etab, $day, $ouv, $mode, $montant]);
+        foreach ($pay as $mode => $montant) $insP->execute([$etab, $jourZ, $ouv, $mode, $montant]);
         foreach ($vat as $k => $v) {
             [$type, $lib] = explode('|', $k, 2);
-            $insT->execute([$etab, $day, $ouv, $type, $lib, $v['TTC'] ?? null, $v['HT'] ?? null, $v['Taxe'] ?? null]);
+            $insT->execute([$etab, $jourZ, $ouv, $type, $lib, $v['TTC'] ?? null, $v['HT'] ?? null, $v['Taxe'] ?? null]);
         }
         $nb++;
         $net += f($get('Total Net', 'TTC')) ?? 0;
     }
     return ['caisses' => $nb, 'net' => $net];
+}
+
+/**
+ * Journée de service de chaque caisse (Z) d'un export.
+ *
+ * Popina range un Z au jour de son OUVERTURE : une caisse ouverte le 14 à 23 h 40
+ * (Z du 14 fermé puis caisse rouverte dans la foulée) porte tout le service du 15,
+ * mais l'export du 14 la renvoie et celui du 15 est vide. On prend donc le jour où
+ * la caisse a réellement vendu : le jour (décalé de CAISSE_HEURE_BASCULE, comme
+ * L'Addition) qui porte le plus de chiffre d'affaires dans ses lignes de ticket.
+ * Une caisse sans ligne garde la journée demandée.
+ *
+ * Renvoie [ouverture 'Y-m-d H:i:s' => 'Y-m-d'] pour toutes les caisses de l'export.
+ */
+function popinaJoursService(array $acc, array $items, string $day): array
+{
+    $c = ITEM_COLS;
+    $poids = [];
+    foreach (array_slice($items, 1) as $r) {
+        if (($r[0] ?? '') === 'Total' || ($r[2] ?? null) === null || $r[2] === '') continue;
+        $ouv = frDate($r[$c['caisse']] ?? null);
+        $ts  = frDate($r[$c['date']] ?? null) ?? frDate($r[$c['ticket_date']] ?? null);
+        if ($ouv === null || $ts === null) continue;
+        $jour = date('Y-m-d', strtotime($ts) - CAISSE_HEURE_BASCULE * 3600);
+        $type = itemType((string) ($r[$c['cat']] ?? ''));
+        // les articles comptent selon leur montant, les autres lignes juste pour départager
+        $w = $type === 'article' ? abs(f($r[$c['net']] ?? null) ?? 0.0) + 0.01 : 0.001;
+        $poids[$ouv][$jour] = ($poids[$ouv][$jour] ?? 0.0) + $w;
+    }
+    $jours = [];
+    foreach (array_slice($acc, 2) as $r) {
+        if (($r[0] ?? null) === null || $r[0] === '' || $r[0] === 'Total') continue;
+        if ($ouv = frDate((string) $r[0])) $jours[$ouv] = $day;
+    }
+    foreach ($poids as $ouv => $parJour) {
+        arsort($parJour);
+        $jours[$ouv] = (string) array_key_first($parJour);
+    }
+    return $jours;
+}
+
+/**
+ * Lignes à remplacer avant d'enregistrer un export : les caisses de l'export (où
+ * qu'elles soient rangées) et celles ouvertes ce jour-là qui n'y figurent plus.
+ * Une caisse ouverte la veille mais rangée à ce jour (cas ci-dessus) est gardée :
+ * l'export de ce jour ne la renvoie pas.
+ */
+function popinaZonePurge(string $col, int $etab, string $day, array $ouvertures): array
+{
+    $where = "id_etablissement = ? AND ((jour_caisse = ? AND ($col IS NULL OR DATE($col) = ?))";
+    $params = [$etab, $day, $day];
+    if ($ouvertures) {
+        $where .= " OR $col IN (" . implode(',', array_fill(0, count($ouvertures), '?')) . ')';
+        array_push($params, ...$ouvertures);
+    }
+    return [$where . ')', $params];
 }
 
 function logRunPopina(PDO $pdo, string $account, string $day, int $n, string $status, ?string $msg): void
@@ -321,11 +381,34 @@ function syncDay(PDO $pdo, int $etab, string $day, string $jar): array
     $cats = jaliaCategories($etab, $dFr, $jar);
     $acc  = jaliaExport($etab, $dFr, 'export_accounting', $cats, $jar);
     $items = $cats ? jaliaExport($etab, $dFr, 'export_items', $cats, $jar) : [];
+    return enregistrerJour($pdo, $etab, $day, $acc, $items);
+}
+
+/**
+ * Enregistre les exports d'une journée. Renvoie le résumé, avec 'jours' : toutes les
+ * journées touchées (à reporter au tableau de bord) et 'deplacees' : les caisses
+ * rangées à un autre jour que celui demandé.
+ */
+function enregistrerJour(PDO $pdo, int $etab, string $day, array $acc, array $items): array
+{
+    $jours = popinaJoursService($acc, $items, $day);
+
+    // Journées où ces caisses étaient rangées jusqu'ici (à recalculer aussi)
+    $touches = [$day => true];
+    if ($jours) {
+        $st = $pdo->prepare('SELECT DISTINCT jour_caisse FROM popina_caisses WHERE id_etablissement = ? AND ouverture IN ('
+            . implode(',', array_fill(0, count($jours), '?')) . ')');
+        $st->execute([$etab, ...array_keys($jours)]);
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $j) $touches[(string) $j] = true;
+    }
+    foreach ($jours as $j) $touches[$j] = true;
+    ksort($touches);
+    $deplacees = array_filter($jours, fn($j) => $j !== $day);
 
     $pdo->beginTransaction();
     try {
-        $z = saveAccounting($pdo, $etab, $day, $acc);
-        $s = $items ? saveItems($pdo, $etab, $day, $items)
+        $z = saveAccounting($pdo, $etab, $day, $acc, $jours);
+        $s = $items ? saveItems($pdo, $etab, $day, $items, $jours)
                     : ['articles' => 0, 'brut' => 0.0, 'offert' => 0.0, 'net' => 0.0, 'paiements' => 0.0];
         $pdo->commit();
     } catch (Throwable $e) {
@@ -334,7 +417,32 @@ function syncDay(PDO $pdo, int $etab, string $day, string $jar): array
     }
     // Contrôle : la somme des articles doit égaler le Z de caisse
     $ecart = round($s['net'] - $z['net'], 2);
-    return $s + ['caisses' => $z['caisses'], 'z_net' => $z['net'], 'ecart' => $ecart];
+    return $s + ['caisses' => $z['caisses'], 'z_net' => $z['net'], 'ecart' => $ecart,
+                 'jours' => array_keys($touches), 'deplacees' => $deplacees];
+}
+
+/** Journal des caisses déplacées, puis report des journées touchées au tableau de bord. */
+function reporterTableauDeBord(array $r, int $etab, string $day, bool $force): void
+{
+    foreach ($r['deplacees'] as $ouv => $j) {
+        plog("   ↪ caisse ouverte le " . date('d/m/Y H:i', strtotime($ouv))
+            . " : ventes du " . date('d/m/Y', strtotime($j)) . ", rangée à ce jour-là");
+    }
+    $pid = caisse_projet('popina', $etab);
+    if (!$pid) {
+        plog("   → dashboard : établissement $etab non relié à une société (config)");
+        return;
+    }
+    foreach ($r['jours'] as $j) {
+        // Journée vidée (sa seule caisse appartenait à un autre jour) : retirer l'ancien import
+        $avant = $j !== $day ? get_daily_entry($pid, $j) : null;
+        if ($avant && $avant['source'] === 'api' && caisse_resume_jour($pid, $j) === null) {
+            delete_daily_entry($pid, $j);
+            plog("   → dashboard $j : société $pid, plus aucune caisse ce jour-là, ancien import retiré");
+            continue;
+        }
+        plog("   → dashboard $j : société $pid, " . caisse_maj_saisie($pid, $j, $force));
+    }
 }
 
 // ------------------------------------------------------------------------ main
@@ -393,9 +501,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
                         logRunPopina($pdo, "$label/$etab", $day, $r['articles'], $r['ecart'] == 0.0 ? 'ok' : 'error',
                             $r['ecart'] == 0.0 ? null : "Écart articles/Z : {$r['ecart']} €");
                         if ($r['ecart'] != 0.0) $exit = 1;
-                        $pid = caisse_projet('popina', (int) $etab);
-                        plog("   → dashboard : " . ($pid ? "société $pid, " . caisse_maj_saisie($pid, $day, $force)
-                                                          : "établissement $etab non relié à une société (config)"));
+                        reporterTableauDeBord($r, (int) $etab, $day, $force);
                     } catch (Throwable $e) {
                         $exit = 1;
                         plog("ERREUR $label / $etab / $day : " . $e->getMessage());

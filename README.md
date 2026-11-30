@@ -279,6 +279,14 @@ offerts et annulations (et, pour L'Addition depuis la migration 025, couverts, s
 
 Une journée de L'Addition va jusqu'à 5 h le lendemain (`CAISSE_HEURE_BASCULE`), d'où un passage à 5 h 30.
 
+**Popina, caisse rouverte le soir** : Popina range un Z au jour de son ouverture. Si l'équipe
+ferme le Z puis rouvre la caisse avant minuit (ex. 14/11 à 23 h 40), tout le service du lendemain
+était compté au 14 et le 15 restait vide. Depuis la PR « Popina : ranger chaque caisse au jour de
+ses ventes », chaque Z est rangé au jour où il a réellement vendu (jour des tickets, coupé à 5 h) ;
+le journal l'indique par « ↪ caisse ouverte le … : ventes du … ». Pour corriger une période déjà
+importée, relancer la synchro en commençant la veille du jour vide
+(`php cron/caisses/popina_sync.php 2026-11-14 2026-11-15`).
+
 **L'Addition depuis le 20/11/2026** : l'ancienne route `reporting-api…/dataExport/getOrderLines/`
 a été supprimée par L'Addition (erreur 404). Le script se connecte toujours avec les mêmes
 identifiants, puis télécharge l'export Excel « Lignes de ventes » du nouveau reporting
