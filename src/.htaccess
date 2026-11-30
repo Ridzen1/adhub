@@ -12,7 +12,7 @@
 
 # Bloquer l'accès direct aux fichiers sensibles
 # (.ftp-deploy-sync-state.json : liste des fichiers tenue par la mise en ligne automatique)
-<FilesMatch "^(config\.local\.php|\.env|\.ftp-deploy-sync-state\.json|.*\.sql|.*\.md|composer\.(json|lock))$">
+<FilesMatch "^(config\.local\.php|\.env|\.user\.ini|\.ftp-deploy-sync-state\.json|.*\.sql|.*\.md|composer\.(json|lock))$">
     Require all denied
 </FilesMatch>
 
