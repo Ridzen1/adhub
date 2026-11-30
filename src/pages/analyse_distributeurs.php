@@ -71,7 +71,8 @@ $pageTitle = $project['name'] . ' — Ventes des distributeurs';
 require __DIR__ . '/../inc/layout_header.php';
 ?>
 
-<?= company_header($project, 'analyse', '',
+<?= company_header($project, 'analyse',
+      can_edit_project($id) ? '<a href="/pages/import_distributeurs.php?id=' . $id . '" class="btn btn-sm btn-dark">Importer des exports MyPizzaDoor</a>' : '',
       $nbMachines ? h($nbMachines . ' distributeur' . ($nbMachines > 1 ? 's' : '') . ' MyPizzaDoor')
                     . ($synchro ? ' · ' . h('mis à jour le ' . date('d/m à H\hi', strtotime($synchro))) : '')
                   : '') ?>
@@ -139,7 +140,7 @@ require __DIR__ . '/../inc/layout_header.php';
       ]) ?>
   <?= kpi('Périmés (pertes)', $nb($tot['perimes']), [
         'icon' => 'alert',
-        'foot' => '<span>' . eur($tot['perimes_montant']) . ' · '
+        'foot' => '<span>' . ($tot['perimes_montant'] > 0 ? eur($tot['perimes_montant']) . ' · ' : '')
                 . pourcent($tot['produits'] + $tot['perimes'] > 0 ? $tot['perimes'] / ($tot['produits'] + $tot['perimes']) * 100 : null, 1)
                 . ' des produits</span>',
       ]) ?>
@@ -201,7 +202,7 @@ require __DIR__ . '/../inc/layout_header.php';
             <td class="text-end"><?= pourcent($tot['ca_ttc'] > 0 ? (float) $m['ca_ttc'] / $tot['ca_ttc'] * 100 : null, 1) ?></td>
             <td class="text-end"><?= eur((float) $m['ca_ttc'] / $nbJours) ?></td>
             <td class="text-end"><?= (int) $m['ventes'] > 0 ? $nb($m['ventes']) : '—' ?></td>
-            <td class="text-end"><?= (int) $m['ventes'] > 0 ? eur((float) $m['ca_ttc'] / (int) $m['ventes'], 2) : '—' ?></td>
+            <td class="text-end"><?= (int) $m['ventes'] > 0 ? eur((float) $m['ca_avec_ventes'] / (int) $m['ventes'], 2) : '—' ?></td>
             <td class="text-end"><?= $nb($m['produits']) ?></td>
             <td class="text-end"><?= (int) $m['froids'] ? $nb($m['froids']) : '—' ?></td>
             <td class="text-end<?= (int) $m['perimes'] ? ' text-danger' : '' ?>"><?= (int) $m['perimes'] ? $nb($m['perimes']) : '—' ?></td>
