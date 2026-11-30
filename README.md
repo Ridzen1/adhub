@@ -359,6 +359,14 @@ ventes » pour ces sociétés (`pages/analyse_distributeurs.php`).
    `45 5 * * * /usr/local/bin/php ~/adhub.fr/cron/distributeurs/mypizzadoor_sync.php >/dev/null 2>&1`
    (sans date : les 3 derniers jours, une nuit manquée se rattrape seule).
 
+### Import des exports Excel (en attendant l'accès Adial)
+Le serveur Adial refuse les connexions qui ne viennent pas de son site (HTTP 403 « unidentified
+request origin ») : tant qu'Adial n'a pas ouvert d'accès, les ventes se chargent à partir des fichiers
+« Télécharger » du back-office, dans Saisie quotidienne → « Importer MyPizzaDoor »
+(`pages/import_distributeurs.php`). Exports reconnus d'après leurs en-têtes : Ventes générales
+(affichage Chiffre d'affaires, puis Produits, avec « Détail par distributeur ») et, en option, Ventes
+détaillées (heures et ticket moyen). Les machines sont retrouvées par leur nom dans la société.
+
 ### Tester sans les vrais comptes
 `php -S 127.0.0.1:8098 mock/mypizzadoor/router.php`, puis une config avec
 `'mypizzadoor_api' => 'http://127.0.0.1:8098/'` et le compte `pizzas@test.fr` / `test123`

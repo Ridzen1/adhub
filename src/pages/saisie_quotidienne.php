@@ -2,6 +2,8 @@
 require_once __DIR__ . '/../inc/access.php';
 require_once __DIR__ . '/../inc/projects.php';
 require_once __DIR__ . '/../inc/daily.php';
+require_once __DIR__ . '/../inc/distributeurs.php';
+require_once __DIR__ . '/../inc/caisses.php';
 require_login();
 
 $id = (int) ($_GET['id'] ?? 0);
@@ -82,8 +84,15 @@ $pageTitle = $project['name'] . ' — Saisie quotidienne';
 require __DIR__ . '/../inc/layout_header.php';
 ?>
 
+<?php
+// Distributeurs automatiques : import des exports MyPizzaDoor. Proposé aussi à une société
+// sans caisse reliée, pour pouvoir faire le premier import.
+$boutonMpd = distributeurs_disponibles() && (societe_a_distributeurs($id) || !caisse_etablissements_projet($id))
+    ? '<a href="/pages/import_distributeurs.php?id=' . $id . '" class="btn btn-sm btn-outline-dark me-1">Importer MyPizzaDoor</a>' : '';
+?>
 <?= company_header($project, 'saisie',
-      can_edit_project($id) ? '<a href="/pages/import_laddition.php?id=' . $id . '" class="btn btn-sm btn-outline-dark me-1">Importer un export L\'Addition</a><a href="/pages/import_caisse.php?id=' . $id . '" class="btn btn-sm btn-dark">Importer un rapport</a>' : '') ?>
+      can_edit_project($id) ? (societe_a_distributeurs($id) ? $boutonMpd
+          : $boutonMpd . '<a href="/pages/import_laddition.php?id=' . $id . '" class="btn btn-sm btn-outline-dark me-1">Importer un export L\'Addition</a><a href="/pages/import_caisse.php?id=' . $id . '" class="btn btn-sm btn-dark">Importer un rapport</a>') : '') ?>
 
 <?php if (isset($_GET['saved'])): ?><div class="alert alert-success">Journée enregistrée.</div><?php endif; ?>
 <?php if (isset($_GET['deleted'])): ?><div class="alert alert-secondary">Journée supprimée.</div><?php endif; ?>

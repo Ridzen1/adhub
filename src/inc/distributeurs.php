@@ -191,7 +191,10 @@ function distributeur_totaux(int $projectId, string $du, string $au): array
                 COALESCE(SUM(dj.autres_paiements),0) AS autres, COALESCE(SUM(dj.produits),0) AS produits,
                 COALESCE(SUM(dj.froids),0) AS froids, COALESCE(SUM(dj.perimes),0) AS perimes,
                 COALESCE(SUM(dj.perimes_montant),0) AS perimes_montant, COALESCE(SUM(dj.invendus),0) AS invendus,
-                COALESCE(SUM(dj.ventes),0) AS ventes
+                COALESCE(SUM(dj.ventes),0) AS ventes,
+                -- CA et produits des seules journées dont on a le détail des ventes (ticket moyen juste)
+                COALESCE(SUM(CASE WHEN dj.ventes IS NOT NULL THEN dj.ca_ttc END),0) AS ca_avec_ventes,
+                COALESCE(SUM(CASE WHEN dj.ventes IS NOT NULL THEN dj.produits END),0) AS produits_avec_ventes
          FROM distributeur_jours dj JOIN distributeur_machines m ON m.id_apd = dj.id_apd
          WHERE m.project_id = :p AND dj.jour BETWEEN :du AND :au",
         ['p' => $projectId, 'du' => $du, 'au' => $au]
@@ -199,8 +202,8 @@ function distributeur_totaux(int $projectId, string $du, string $au): array
     foreach ($r as $k => $v) {
         $r[$k] = (float) $v;
     }
-    $r['ticket_moyen'] = $r['ventes'] > 0 ? $r['ca_ttc'] / $r['ventes'] : null;
-    $r['produits_par_vente'] = $r['ventes'] > 0 ? $r['produits'] / $r['ventes'] : null;
+    $r['ticket_moyen'] = $r['ventes'] > 0 ? $r['ca_avec_ventes'] / $r['ventes'] : null;
+    $r['produits_par_vente'] = $r['ventes'] > 0 && $r['produits_avec_ventes'] > 0 ? $r['produits_avec_ventes'] / $r['ventes'] : null;
     return $r;
 }
 
@@ -232,7 +235,8 @@ function distributeur_par_machine(int $projectId, string $du, string $au): array
                 COALESCE(SUM(dj.ca_ttc),0) AS ca_ttc, COALESCE(SUM(dj.produits),0) AS produits,
                 COALESCE(SUM(dj.ventes),0) AS ventes, COALESCE(SUM(dj.froids),0) AS froids,
                 COALESCE(SUM(dj.perimes),0) AS perimes, COALESCE(SUM(dj.perimes_montant),0) AS perimes_montant,
-                COALESCE(SUM(dj.remises),0) AS remises
+                COALESCE(SUM(dj.remises),0) AS remises,
+                COALESCE(SUM(CASE WHEN dj.ventes IS NOT NULL THEN dj.ca_ttc END),0) AS ca_avec_ventes
          FROM distributeur_machines m
          LEFT JOIN distributeur_jours dj ON dj.id_apd = m.id_apd AND dj.jour BETWEEN :du AND :au
          WHERE m.project_id = :p
