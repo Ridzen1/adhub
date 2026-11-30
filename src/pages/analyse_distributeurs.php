@@ -66,6 +66,7 @@ $nb  = fn($v) => number_format((float) $v, 0, ',', "\u{202F}");
 
 const DIST_NOMS_JOURS = [1 => 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 
+$avecVentes = $tot && $tot['ventes'] > 0;   // détail des ventes importé ou synchronisé
 $nbMachines = count(array_filter($machines, fn($m) => !(int) $m['retire']));
 $pageTitle = $project['name'] . ' — Ventes des distributeurs';
 require __DIR__ . '/../inc/layout_header.php';
@@ -136,7 +137,8 @@ require __DIR__ . '/../inc/layout_header.php';
   <?= kpi('Produits vendus', $nb($tot['produits']), [
         'icon' => 'utensils',
         'foot' => delta($var('produits'), false, 'vs N-1')
-                . ($tot['produits_par_vente'] ? '<span>' . number_format($tot['produits_par_vente'], 2, ',', ' ') . ' par vente</span>' : ''),
+                . ($tot['produits_par_vente'] ? '<span>' . number_format($tot['produits_par_vente'], 2, ',', ' ') . ' par vente</span>'
+                   : ($tot['produits'] > 0 ? '<span>Prix moyen <strong class="text-body">' . eur($tot['ca_ttc'] / $tot['produits'], 2) . '</strong></span>' : '')),
       ]) ?>
   <?= kpi('Périmés (pertes)', $nb($tot['perimes']), [
         'icon' => 'alert',
@@ -182,8 +184,11 @@ require __DIR__ . '/../inc/layout_header.php';
           <th class="text-end">CA TTC</th>
           <th class="text-end">Part</th>
           <th class="text-end">CA / jour</th>
+          <?php if ($avecVentes): ?>
           <th class="text-end">Ventes</th>
           <th class="text-end">Ticket moyen</th>
+          <?php endif; ?>
+          <th class="text-end">Prix moyen / produit</th>
           <th class="text-end">Produits</th>
           <th class="text-end">Froids</th>
           <th class="text-end">Périmés</th>
@@ -201,8 +206,11 @@ require __DIR__ . '/../inc/layout_header.php';
             <td class="text-end fw-semibold"><?= eur((float) $m['ca_ttc']) ?></td>
             <td class="text-end"><?= pourcent($tot['ca_ttc'] > 0 ? (float) $m['ca_ttc'] / $tot['ca_ttc'] * 100 : null, 1) ?></td>
             <td class="text-end"><?= eur((float) $m['ca_ttc'] / $nbJours) ?></td>
+            <?php if ($avecVentes): ?>
             <td class="text-end"><?= (int) $m['ventes'] > 0 ? $nb($m['ventes']) : '—' ?></td>
             <td class="text-end"><?= (int) $m['ventes'] > 0 ? eur((float) $m['ca_avec_ventes'] / (int) $m['ventes'], 2) : '—' ?></td>
+            <?php endif; ?>
+            <td class="text-end"><?= (int) $m['produits'] > 0 ? eur((float) $m['ca_ttc'] / (int) $m['produits'], 2) : '—' ?></td>
             <td class="text-end"><?= $nb($m['produits']) ?></td>
             <td class="text-end"><?= (int) $m['froids'] ? $nb($m['froids']) : '—' ?></td>
             <td class="text-end<?= (int) $m['perimes'] ? ' text-danger' : '' ?>"><?= (int) $m['perimes'] ? $nb($m['perimes']) : '—' ?></td>
@@ -215,8 +223,11 @@ require __DIR__ . '/../inc/layout_header.php';
           <td class="text-end"><?= eur($tot['ca_ttc']) ?></td>
           <td></td>
           <td class="text-end"><?= eur($tot['ca_ttc'] / $nbJours) ?></td>
+          <?php if ($avecVentes): ?>
           <td class="text-end"><?= $tot['ventes'] > 0 ? $nb($tot['ventes']) : '—' ?></td>
           <td class="text-end"><?= eur($tot['ticket_moyen'], 2) ?></td>
+          <?php endif; ?>
+          <td class="text-end"><?= $tot['produits'] > 0 ? eur($tot['ca_ttc'] / $tot['produits'], 2) : '—' ?></td>
           <td class="text-end"><?= $nb($tot['produits']) ?></td>
           <td class="text-end"><?= $nb($tot['froids']) ?></td>
           <td class="text-end"><?= $nb($tot['perimes']) ?></td>
