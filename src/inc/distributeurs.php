@@ -153,6 +153,10 @@ function distributeur_maj_saisie(int $projectId, string $jour, bool $force = fal
     if (!$r || (int) $r['machines'] === 0) {
         return 'aucune donnée, rien écrit';
     }
+    // Produits importés sans le fichier du chiffre d'affaires : ne pas écrire un CA à 0
+    if ((float) $r['ttc'] <= 0 && (int) $r['produits'] > 0) {
+        return "chiffre d'affaires pas encore importé, rien écrit";
+    }
 
     $existante = get_daily_entry($projectId, $jour);
     if ($existante && $existante['source'] !== 'api' && !$force) {
