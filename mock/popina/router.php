@@ -114,6 +114,8 @@ if ($path === '/fr/dashboard/export_tills.xlsx' && $method === 'POST') {
     else { http_response_code(400); exit; }
     bump("export_$kind");
     $file = FIX . "/{$kind}_$day.xlsx";
+    // Période de plusieurs jours (contrôle des Z manquants) : export des 21 et 22/10
+    if (($_POST['date_end'] ?? '') !== ($_POST['date_start'] ?? '')) $file = FIX . "/{$kind}_periode.xlsx";
     // Comme le vrai site : sans catégories cochées, l'export Produits est vide
     if (!is_file($file) || ($kind === 'items' && empty($_POST['macro_names']))) $file = FIX . "/{$kind}_vide.xlsx";
     header('Content-Type: application/xlsx; charset=iso-8859-1');

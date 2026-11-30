@@ -10,7 +10,8 @@
  * pour les établissements reliés à une société dans config/caisses.local.php.
  *
  * Usage :
- *   php cron/caisses/popina_sync.php                          -> les 3 derniers jours (jusqu'à la veille)
+ *   php cron/caisses/popina_sync.php                          -> les 3 derniers jours (jusqu'à la veille),
+ *                                                                + les jours dont le Z manque en base (contrôle sur 31 jours)
  *   php cron/caisses/popina_sync.php 2026-10-01 2026-10-22    -> une période (traitée jour par jour)
  *   ajouter --force pour écraser aussi les journées saisies à la main
  *
@@ -27,6 +28,8 @@ require_once __DIR__ . '/../../inc/caisses.php';
 $config = require (getenv('CAISSES_CONFIG') ?: __DIR__ . '/../../config/caisses.local.php');
 
 define('JALIA_URL', rtrim($config['popina_base_url'] ?? 'https://backoffice.jalia.fr', '/'));
+/** Sans date, les Z clôturés sur cette période sont comparés à la base (voir popinaJoursManquants). */
+const POPINA_JOURS_CONTROLE = 31;
 const JALIA_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 
 // ------------------------------------------------------------------ utilitaires
@@ -126,19 +129,19 @@ function jaliaEstablishments(string $jar): array
 // --------------------------------------------------------------------- exports
 
 /** Paramètres communs des filtres (tous jours, toutes heures, tout le monde, toutes salles). */
-function filterQuery(string $dFr): string
+function filterQuery(string $dFr, ?string $dFrFin = null): string
 {
     return http_build_query([
-        'date_start' => $dFr, 'date_end' => $dFr, 'days_of_week' => '1,2,3,4,5,6,0',
+        'date_start' => $dFr, 'date_end' => $dFrFin ?? $dFr, 'days_of_week' => '1,2,3,4,5,6,0',
         'from_hour' => 0, 'to_hour' => 24, 'device_name' => '', 'venue_ids' => '',
         'order_from_hour' => 0, 'order_to_hour' => 24, 'order_by' => 'Tous', 'order_in' => 'Tous',
     ]);
 }
 
 /** Catégories (macro) présentes sur la période : obligatoires pour l'export Produits. */
-function jaliaCategories(int $etab, string $dFr, string $jar): array
+function jaliaCategories(int $etab, string $dFr, string $jar, ?string $dFrFin = null): array
 {
-    [$code, $html] = jalia('GET', "/fr/dashboard/establishment/$etab/statistics_all_categories_data?" . filterQuery($dFr), $jar,
+    [$code, $html] = jalia('GET', "/fr/dashboard/establishment/$etab/statistics_all_categories_data?" . filterQuery($dFr, $dFrFin), $jar,
         null, ['X-Requested-With: XMLHttpRequest']);
     if ($code !== 200) throw new RuntimeException("Catégories : HTTP $code");
     preg_match_all('/name="macro_names\[\]"[^>]*value="([^"]*)"|value="([^"]*)"[^>]*name="macro_names\[\]"/', $html, $m, PREG_SET_ORDER);
@@ -147,14 +150,14 @@ function jaliaCategories(int $etab, string $dFr, string $jar): array
     return array_values(array_unique(array_filter($cats, fn($c) => $c !== '')));
 }
 
-/** Télécharge un export Excel ($button = export_items | export_accounting) pour une journée. */
-function jaliaExport(int $etab, string $dFr, string $button, array $categories, string $jar): array
+/** Télécharge un export Excel ($button = export_items | export_accounting) pour une journée (ou une période). */
+function jaliaExport(int $etab, string $dFr, string $button, array $categories, string $jar, ?string $dFrFin = null): array
 {
     [, $html, $url] = jalia('GET', "/fr/dashboard/establishment/$etab/statistics", $jar);
     if (isLoginPage($html, $url)) throw new RuntimeException('Session expirée');
     $form = [
         ['utf8', '✓'], ['authenticity_token', csrfFrom($html)], ['establishment_id', $etab],
-        ['date_start', $dFr], ['date_end', $dFr],
+        ['date_start', $dFr], ['date_end', $dFrFin ?? $dFr],
         ['from_hour', 0], ['to_hour', 24], ['order_from_hour', 0], ['order_to_hour', 24],
         ['order_by', 'Tous'], ['order_in', 'Tous'],
     ];
@@ -368,6 +371,55 @@ function popinaZonePurge(string $col, int $etab, string $day, array $ouvertures)
     return [$where . ')', $params];
 }
 
+/** Z d'un export Comptabilité : [ouverture 'Y-m-d H:i:s' => total net TTC]. */
+function popinaZExport(array $rows): array
+{
+    if (count($rows) < 3) return [];
+    $groups = [];
+    $current = '';
+    foreach ($rows[0] as $i => $g) {
+        if ($g !== null && $g !== '') $current = trim((string) $g);
+        $groups[$i] = $current;
+    }
+    $col = null;
+    foreach ($rows[1] as $i => $sub) {
+        if (($groups[$i] ?? '') === 'Total Net' && trim((string) $sub) === 'TTC') { $col = $i; break; }
+    }
+    $out = [];
+    foreach (array_slice($rows, 2) as $r) {
+        if (($r[0] ?? null) === null || $r[0] === '' || $r[0] === 'Total') continue;
+        if ($ouv = frDate((string) $r[0])) $out[$ouv] = $col === null ? 0.0 : (f($r[$col] ?? null) ?? 0.0);
+    }
+    return $out;
+}
+
+/**
+ * Journées à reprendre parce qu'un Z de Popina manque en base ou n'a plus le même montant.
+ *
+ * Popina range un Z au jour de son OUVERTURE et ne le donne qu'une fois la caisse fermée.
+ * Une caisse rouverte le vendredi soir et fermée le lundi soir (fermé le week-end) n'est
+ * donc exportable qu'après la fenêtre de rattrapage de 3 jours : le service du lundi
+ * n'était jamais importé. On demande un seul export Comptabilité sur la période et on
+ * compare chaque Z avec la base : les journées d'ouverture en écart sont resynchronisées.
+ */
+function popinaJoursManquants(PDO $pdo, int $etab, array $exportZ): array
+{
+    if (!$exportZ) return [];
+    $st = $pdo->prepare('SELECT ouverture, net_ttc FROM popina_caisses WHERE id_etablissement = ? AND ouverture IN ('
+        . implode(',', array_fill(0, count($exportZ), '?')) . ')');
+    $st->execute([$etab, ...array_keys($exportZ)]);
+    $enBase = [];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $enBase[date('Y-m-d H:i:s', strtotime($r['ouverture']))] = (float) $r['net_ttc'];
+    $jours = [];
+    foreach ($exportZ as $ouv => $net) {
+        if (!array_key_exists($ouv, $enBase) || abs($enBase[$ouv] - $net) > 0.005) {
+            $jours[substr($ouv, 0, 10)] = true;
+        }
+    }
+    ksort($jours);
+    return array_keys($jours);
+}
+
 function logRunPopina(PDO $pdo, string $account, string $day, int $n, string $status, ?string $msg): void
 {
     $pdo->prepare('INSERT INTO sync_runs (source, account, date_from, date_to, nb_lines, status, message) VALUES (?,?,?,?,?,?,?)')
@@ -491,7 +543,30 @@ if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
             }
 
             foreach (array_keys($etabs) as $etab) {
-                for ($day = $from; $day <= $to; $day = date('Y-m-d', strtotime("$day +1 day"))) {
+                $jours = [];
+                for ($day = $from; $day <= $to; $day = date('Y-m-d', strtotime("$day +1 day"))) $jours[$day] = true;
+                if (!$args) {
+                    // Sans date : reprendre aussi les Z clôturés trop tard pour la fenêtre de 3 jours
+                    try {
+                        $debut = date('Y-m-d', strtotime('-' . POPINA_JOURS_CONTROLE . ' days'));
+                        $dFr = fn(string $d) => DateTime::createFromFormat('Y-m-d', $d)->format('d.m.Y');
+                        $cats = jaliaCategories((int) $etab, $dFr($debut), $jar, $dFr($to));
+                        $exportZ = popinaZExport(jaliaExport((int) $etab, $dFr($debut), 'export_accounting', $cats, $jar, $dFr($to)));
+                        foreach (popinaJoursManquants($pdo, (int) $etab, $exportZ) as $j) {
+                            if (!isset($jours[$j])) {
+                                plog("$label / $etab : Z du $j absent ou modifié depuis l'import, journée reprise");
+                                $jours[$j] = true;
+                            }
+                        }
+                        ksort($jours);
+                    } catch (Throwable $e) {
+                        $exit = 1;
+                        plog("ERREUR $label / $etab : contrôle des Z sur " . POPINA_JOURS_CONTROLE . " jours : " . $e->getMessage());
+                        if (str_contains($e->getMessage(), 'Session expirée')) throw $e;
+                    }
+                }
+                $derniere = array_key_last($jours);
+                foreach (array_keys($jours) as $day) {
                     try {
                         $r = syncDay($pdo, (int) $etab, $day, $jar);
                         $msg = sprintf('%s / %d / %s : %d caisse(s), %d articles, net %.2f € (Z %.2f €)%s',
@@ -508,7 +583,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
                         logRunPopina($pdo, "$label/$etab", $day, 0, 'error', $e->getMessage());
                         if (str_contains($e->getMessage(), 'Session expirée')) throw $e;
                     }
-                    if ($day < $to) sleep(1); // rester discret
+                    if ($day < $derniere) sleep(1); // rester discret
                 }
             }
         } catch (Throwable $e) {
