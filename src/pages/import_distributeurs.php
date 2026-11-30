@@ -26,8 +26,23 @@ $cleSession = 'import_distributeurs_' . $id;
 $erreurs = [];
 $apercus = $_SESSION[$cleSession] ?? [];
 
+// Limites d'envoi du serveur : un envoi plus lourd que post_max_size arrive vide (ni fichier ni jeton)
+$octets = function (string $v): int {
+    $n = (int) $v;
+    $u = strtolower(substr(trim($v), -1));
+    return $u === 'g' ? $n << 30 : ($u === 'm' ? $n << 20 : ($u === 'k' ? $n << 10 : $n));
+};
+$limiteFichier = min($octets((string) ini_get('upload_max_filesize')), $octets((string) ini_get('post_max_size')));
+$limiteEnvoi = $octets((string) ini_get('post_max_size'));
+$tropLourd = $_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST)
+    && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $limiteEnvoi;
+$mo = fn(int $o) => number_format($o / 1048576, 0, ',', ' ') . ' Mo';
+
 if (!distributeurs_disponibles()) {
     $erreurs[] = "La migration 029 (database/029_distributeurs.sql) doit être passée avant le premier import.";
+} elseif ($tropLourd) {
+    $erreurs[] = "Envoi trop lourd pour le serveur (" . $mo((int) $_SERVER['CONTENT_LENGTH'])
+        . " envoyés, " . $mo($limiteEnvoi) . " au maximum). Envoyez les fichiers un par un.";
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     if (!csrf_valide()) {
@@ -44,7 +59,7 @@ if (!distributeurs_disponibles()) {
             if ($err === UPLOAD_ERR_NO_FILE) continue;
             if ($err !== UPLOAD_ERR_OK) {
                 $erreurs[] = "$nom : " . (in_array($err, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
-                    ? "fichier trop lourd pour le serveur." : "envoi interrompu.");
+                    ? "fichier trop lourd pour le serveur (" . $mo($limiteFichier) . " au maximum)." : "envoi interrompu.");
                 continue;
             }
             if (strtolower(pathinfo($nom, PATHINFO_EXTENSION)) !== 'xlsx') {
@@ -143,6 +158,7 @@ require __DIR__ . '/../inc/layout_header.php';
           les heures de vente et le ticket moyen.<br>
           Vous pouvez déposer plusieurs fichiers à la fois, et plusieurs comptes MyPizzaDoor dans la même
           société. Une période déjà importée est mise à jour.
+          Taille maximale : <?= $mo($limiteFichier) ?> par fichier, <?= $mo($limiteEnvoi) ?> par envoi.
         </div>
         <button type="submit" class="btn btn-dark">Analyser</button>
       </form>

@@ -5,6 +5,18 @@
     RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 </IfModule>
 
+# Limites d'envoi pour les imports Excel (aussi dans .user.ini, selon le mode PHP du serveur)
+<IfModule Litespeed>
+    php_value upload_max_filesize 20M
+    php_value post_max_size 25M
+    php_value max_file_uploads 10
+</IfModule>
+<IfModule mod_lsapi.c>
+    php_value upload_max_filesize 20M
+    php_value post_max_size 25M
+    php_value max_file_uploads 10
+</IfModule>
+
 # Empêcher le listage des répertoires
 <IfModule mod_autoindex.c>
     Options -Indexes
