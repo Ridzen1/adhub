@@ -442,10 +442,12 @@ pas aux données de la veille (tout est remplacé en une transaction). Faux serv
 
 ## Banques : comptes et opérations lus dans Qalimo
 
-Les banques des sociétés sont connectées dans Qalimo (agrégation Linxo). L'API publique de
-Qalimo ne les expose pas : `cron/qalimo/qalimo_banques_sync.php` se connecte donc comme le site
-(e-mail + mot de passe du compte Qalimo) et lit, sans rien modifier, les mêmes données que la page
-« Banques » : comptes (banque, solde, état de la connexion) et opérations (entrées +, sorties −).
+Les banques des sociétés sont connectées dans Qalimo (agrégation Linxo).
+`cron/qalimo/qalimo_banques_sync.php` les lit, sans rien modifier, par le **serveur MCP officiel**
+de Qalimo (`https://api.qalimo.fr/mcp`, même jeton `qmcp_` que la synchro des biens) : outils
+`list_banks` (solde, état de la connexion) et `list_transactions` par compte (entrées +, sorties −).
+Le MCP n'a pas de filtre par date : tout l'historique est relu à chaque passage.
+Secours : `'source' => 'web'` reprend l'ancienne connexion comme le site (e-mail + mot de passe).
 Migration : `database/028_qalimo_banques.sql`.
 
 - Chaque compte est relié à une société : correspondance forcée (`'comptes'` dans la config), sinon

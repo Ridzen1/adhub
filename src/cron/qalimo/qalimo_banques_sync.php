@@ -2,17 +2,19 @@
 /**
  * Banques Qalimo -> MariaDB : comptes, soldes et opérations de toutes les sociétés.
  *
- * L'API publique de Qalimo (/api/v1, jeton qmcp_) ne donne pas les banques. Ce script se
- * connecte donc comme l'application web (e-mail + mot de passe du compte Qalimo, rangés dans
- * config/qalimo.local.php) et lit les mêmes données que la page « Banques » :
- *   POST /token                    connexion (code à 6 chiffres calculé si la double auth est active)
- *   GET  /banks                    comptes connectés (banque, solde, état de la connexion)
- *   GET  /transactions?page=…      opérations, page par page
+ * Source par défaut : le serveur MCP officiel de Qalimo (https://api.qalimo.fr/mcp), avec le
+ * même jeton qmcp_ que la synchro des biens ('token' dans config/qalimo.local.php) :
+ *   list_banks                     comptes connectés (solde, état de la connexion, profil)
+ *   list_transactions(bank_id)     opérations de chaque compte, page par page
+ * Le MCP n'a pas de filtre par date : tout l'historique est relu à chaque passage (~1 min).
+ *
+ * Ancienne source, gardée en secours avec 'source' => 'web' dans la config : connexion comme
+ * l'application web (e-mail + mot de passe + double auth), routes /token, /banks, /transactions.
  * Uniquement de la lecture : le script n'affecte, ne crée ni ne supprime rien dans Qalimo.
  *
  * Usage :
- *   php cron/qalimo/qalimo_banques_sync.php              60 derniers jours (rattrapage compris)
- *   php cron/qalimo/qalimo_banques_sync.php --tout       tout l'historique (1re fois)
+ *   php cron/qalimo/qalimo_banques_sync.php              synchro (MCP : tout l'historique ; web : 60 derniers jours)
+ *   php cron/qalimo/qalimo_banques_sync.php --tout       source web : tout l'historique
  *   php cron/qalimo/qalimo_banques_sync.php --test       comptes, société proposée et opérations lues, sans rien écrire
  *
  * Cron (tous les jours à 6h45, après la synchro des biens de 6h30) :
@@ -31,6 +33,11 @@ const QB_PAR_PAGE      = 500;  // plus grande page proposée par Qalimo
 const QB_PAGES_MAX     = 400;  // garde-fou : 200 000 opérations
 
 define('QB_BASE', rtrim($config['base'] ?? 'https://api.qalimo.fr', '/')); // surchargeable pour tester (mock)
+const QB_MCP_PAR_PAGE = 100;
+
+// MCP officiel (jeton qmcp_) sauf si la config demande l'ancienne connexion par mot de passe
+$jetonMcp = trim((string) ($config['token'] ?? ''));
+$viaMcp   = ($config['source'] ?? 'mcp') !== 'web';
 
 $args  = array_slice($argv, 1);
 $tout  = in_array('--tout', $args, true);
@@ -141,6 +148,135 @@ function qb_get(string $chemin, string $jeton, array $query = []): array
     return is_array($data) ? $data : [];
 }
 
+/** Client MCP minimal (HTTP « streamable », JSON-RPC) */
+final class QalimoMcp
+{
+    private ?string $session = null;
+    private int $id = 0;
+    public ?string $notice = null;
+
+    public function __construct(private string $url, private string $jeton)
+    {
+        $init = $this->rpc('initialize', ['protocolVersion' => '2025-06-18', 'capabilities' => new stdClass(),
+                                          'clientInfo' => ['name' => 'adhub', 'version' => '1']]);
+        if (!isset($init['result'])) throw new RuntimeException('MCP Qalimo : initialisation refusée');
+        $this->rpc('notifications/initialized', null, false);
+    }
+
+    private function rpc(string $methode, ?array $params, bool $reponse = true): ?array
+    {
+        $corps = ['jsonrpc' => '2.0', 'method' => $methode];
+        if ($reponse) $corps['id'] = ++$this->id;
+        if ($params !== null) $corps['params'] = $params;
+        $entetes = ['Content-Type: application/json', 'Accept: application/json, text/event-stream',
+                    'Authorization: Bearer ' . $this->jeton];
+        if ($this->session) $entetes[] = 'Mcp-Session-Id: ' . $this->session;
+        for ($essai = 1; ; $essai++) {
+            $ch = curl_init($this->url);
+            curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($corps),
+                CURLOPT_HTTPHEADER => $entetes, CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true,
+                CURLOPT_TIMEOUT => 90, CURLOPT_USERAGENT => 'ADHUB-sync/1.0']);
+            $r = curl_exec($ch);
+            $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $n = (int) curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+            $err = curl_error($ch);
+            curl_close($ch);
+            usleep(200000);
+            if (($r === false || $code === 429 || $code >= 500) && $essai < 3) { sleep(5 * $essai); continue; }
+            break;
+        }
+        if ($r === false) throw new RuntimeException("Réseau : $err");
+        $entetesRecus = substr($r, 0, $n);
+        $texte = substr($r, $n);
+        if (preg_match('/^mcp-session-id:\s*(\S+)/im', $entetesRecus, $m)) $this->session = $m[1];
+        if ($code === 401) throw new RuntimeException("MCP Qalimo : jeton refusé (HTTP 401), vérifier 'token' dans config/qalimo.local.php");
+        if (!$reponse) return null;
+        if (preg_match_all('/^data:\s*(.+)$/m', $texte, $mm)) $texte = end($mm[1]);
+        $j = json_decode($texte, true);
+        if (!is_array($j)) throw new RuntimeException("MCP Qalimo : réponse illisible (HTTP $code)");
+        if (isset($j['error'])) throw new RuntimeException('MCP Qalimo : ' . ($j['error']['message'] ?? json_encode($j['error'])));
+        return $j;
+    }
+
+    /** Appelle un outil et renvoie son résultat décodé */
+    public function outil(string $nom, array $args): array
+    {
+        $j = $this->rpc('tools/call', ['name' => $nom, 'arguments' => (object) $args]);
+        $res = $j['result'] ?? [];
+        if (!empty($res['isError'])) {
+            throw new RuntimeException("MCP Qalimo, $nom : " . mb_substr((string) ($res['content'][0]['text'] ?? 'erreur'), 0, 300));
+        }
+        if (isset($res['structuredContent']) && is_array($res['structuredContent'])) return $res['structuredContent'];
+        $d = json_decode((string) ($res['content'][0]['text'] ?? ''), true);
+        if (!is_array($d)) throw new RuntimeException("MCP Qalimo, $nom : réponse illisible");
+        return $d;
+    }
+
+    /** Toutes les pages d'un outil de liste (offset tant que has_more) */
+    public function tout(string $nom, array $args = []): array
+    {
+        $items = [];
+        for ($offset = 0, $i = 0; $i < QB_PAGES_MAX * 5; $i++) {
+            $d = $this->outil($nom, $args + ['limit' => QB_MCP_PAR_PAGE, 'offset' => $offset]);
+            if (!empty($d['notice']) && is_string($d['notice'])) $this->notice = $d['notice'];
+            $lot = qb_liste($d);
+            array_push($items, ...$lot);
+            if (empty($d['has_more']) || !$lot) break;
+            $offset += count($lot);
+        }
+        return $items;
+    }
+}
+
+/**
+ * Comptes et opérations lus par le MCP, mis au format de l'ancienne lecture web.
+ * Le MCP ne donne ni l'identifiant Linxo du compte ni le nom de la banque : on garde ceux
+ * déjà en base pour ce compte (les opérations restent rattachées au même identifiant).
+ */
+function qb_lecture_mcp(QalimoMcp $mcp, bool $test): array
+{
+    $connus = [];
+    try {
+        foreach (get_db()->query("SELECT id, unique_id, banque FROM qalimo_comptes")->fetchAll() as $r) {
+            $connus[(int) $r['id']] = $r;
+        }
+    } catch (PDOException $e) {
+        // table absente (mode --test avant la migration)
+    }
+    $comptes = [];
+    foreach ($mcp->tout('list_banks') as $b) {
+        if (!isset($b['id'])) continue;
+        $id = (int) $b['id'];
+        $comptes[] = [
+            'id'             => $id,
+            'unique_id'      => $connus[$id]['unique_id'] ?? (string) $id,
+            'id_profile_nom' => $b['id_profile'] ?? null,
+            'nom'            => $b['nom'] ?? null,
+            'montant'        => $b['montant'] ?? null,
+            'status'         => $b['status'] ?? null,
+            'date_maj'       => $b['date_maj'] ?? null,
+            'iban'           => $b['iban_last4'] ?? '',
+            'bank_metadata'  => ['name' => $connus[$id]['banque'] ?? null],
+        ];
+    }
+    return $comptes;
+}
+
+function qb_operations_mcp(QalimoMcp $mcp, array $comptes, bool $test): array
+{
+    $operations = [];
+    foreach ($comptes as $c) {
+        $lot = $mcp->tout('list_transactions', ['bank_id' => (int) $c['id']]);
+        if ($test) logMsg(sprintf('  compte %-6d : %d opération(s)', $c['id'], count($lot)));
+        foreach ($lot as $o) {
+            if (!isset($o['id'])) continue;
+            $operations[] = ['id' => $o['id'], 'unique_account_id' => $c['unique_id'], 'date_transac' => $o['date'] ?? null,
+                             'montant' => $o['montant'] ?? null, 'description' => $o['description'] ?? null];
+        }
+    }
+    return $operations;
+}
+
 function journal(string $status, int $nb, string $message, ?string $du): void
 {
     try {
@@ -160,12 +296,22 @@ if (!$test && !qalimo_banques_disponible()) {
 
 $du = null;
 try {
-    logMsg('Banques Qalimo : connexion');
-    $jeton = qb_connexion($config);
+    if ($viaMcp) {
+        if ($jetonMcp === '' || str_contains($jetonMcp, 'A_REMPLACER')) {
+            throw new RuntimeException("Jeton Qalimo absent : renseigner 'token' (qmcp_…) dans config/qalimo.local.php");
+        }
+        logMsg('Banques Qalimo : connexion au MCP officiel');
+        $mcp = new QalimoMcp(rtrim($config['mcp'] ?? QB_BASE . '/mcp', '/'), $jetonMcp);
+        $brut = qb_lecture_mcp($mcp, $test);
+    } else {
+        logMsg('Banques Qalimo : connexion (identifiants du site)');
+        $jeton = qb_connexion($config);
+        $brut = qb_liste(qb_get('/banks', $jeton));
+    }
 
     $ignores = array_map('intval', $config['ignorer'] ?? []);
     $comptes = array_values(array_filter(
-        qb_liste(qb_get('/banks', $jeton)),
+        $brut,
         fn($c) => isset($c['id']) && !in_array((int) ($c['id_profile_nom'] ?? 0), $ignores, true)
     ));
     // Rapprochement compte → société ; 0 dans « comptes » = compte à ne pas reprendre (ex. compte personnel)
@@ -193,11 +339,15 @@ try {
 
     // Opérations : toute la base la 1re fois (ou --tout), sinon les 60 derniers jours
     $premiere = !$test && !(int) get_db()->query("SELECT COUNT(*) FROM qalimo_operations")->fetchColumn();
-    $du = ($tout || $premiere) ? null : date('Y-m-d', strtotime('-' . QB_JOURS_FENETRE . ' days'));
+    $du = ($tout || $premiere || $viaMcp) ? null : date('Y-m-d', strtotime('-' . QB_JOURS_FENETRE . ' days'));
     logMsg('Lecture des opérations ' . ($du ? "depuis le $du" : "(tout l'historique)"));
     $operations = [];
     $vus = [];
-    for ($page = 1; $page <= QB_PAGES_MAX; $page++) {
+    if ($viaMcp) {
+        $operations = qb_operations_mcp($mcp, $comptes, $test);
+        if ($test && $mcp->notice) logMsg('Remarque de Qalimo : ' . $mcp->notice);
+    }
+    for ($page = 1; !$viaMcp && $page <= QB_PAGES_MAX; $page++) {
         $q = ['page' => $page, 'per_page' => QB_PAR_PAGE];
         if ($du) $q['date_min'] = $du;
         $lot = qb_liste(qb_get('/transactions', $jeton, $q));
@@ -225,11 +375,18 @@ try {
             $d = substr((string) ($o['date_transac'] ?? ''), 0, 10);
             if ($d !== '' && ($parCompte[$k]['min'] === null || $d < $parCompte[$k]['min'])) $parCompte[$k]['min'] = $d;
         }
+        $enBase = [];
+        try {
+            $enBase = get_db()->query("SELECT compte_uid, COUNT(*) FROM qalimo_operations GROUP BY compte_uid")->fetchAll(PDO::FETCH_KEY_PAIR);
+        } catch (PDOException $e) {
+        }
         logMsg('Entrées et sorties lues ' . ($du ? "depuis le $du" : 'sur tout l\'historique') . ' :');
         foreach ($comptes as $c) {
-            $r = $parCompte[(string) ($c['unique_id'] ?? $c['id'])] ?? ['e' => 0, 's' => 0, 'n' => 0, 'min' => null];
-            logMsg(sprintf('  compte %-6d %4d opération(s)  entrées %12s €  sorties %12s €%s', $c['id'], $r['n'],
-                number_format($r['e'], 2, ',', ' '), number_format($r['s'], 2, ',', ' '), $r['min'] ? '  (dès le ' . $r['min'] . ')' : ''));
+            $uid = (string) ($c['unique_id'] ?? $c['id']);
+            $r = $parCompte[$uid] ?? ['e' => 0, 's' => 0, 'n' => 0, 'min' => null];
+            logMsg(sprintf('  compte %-6d %4d opération(s)  entrées %12s €  sorties %12s €%s%s', $c['id'], $r['n'],
+                number_format($r['e'], 2, ',', ' '), number_format($r['s'], 2, ',', ' '), $r['min'] ? '  (dès le ' . $r['min'] . ')' : '',
+                isset($enBase[$uid]) ? '  [en base : ' . $enBase[$uid] . ']' : ''));
         }
         logMsg('Test terminé : rien n\'a été écrit');
         exit(0);
