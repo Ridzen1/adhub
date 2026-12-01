@@ -159,6 +159,21 @@ function z_lire_courriel(string $brut): ?array
     $contenu = $html !== '' ? z_html_vers_texte($html) : $texte;
     $rapport = parser_rapport_caisse($contenu);
 
+    // Soirée sans couverts saisis : L'Addition peut omettre la ligne « Couvert(s) ».
+    // Le CA est là : on garde la journée (0 couvert) plutôt que de la laisser vide.
+    $sansCouverts = "Nombre de couverts introuvable.";
+    if ($rapport['ca_ttc'] !== null && in_array($sansCouverts, $rapport['erreurs'], true)) {
+        $rapport['erreurs'] = array_values(array_diff($rapport['erreurs'], [$sansCouverts]));
+        $rapport['couverts'] = 0;
+        $rapport['avertissements'][] = "Couverts absents du Z : 0 couvert enregistré.";
+    }
+    // Date de la journée absente du corps : celle du sujet suffit.
+    $sansDate = "Date de la journée introuvable dans le rapport.";
+    if ($rapport['ca_ttc'] !== null && in_array($sansDate, $rapport['erreurs'], true)) {
+        $rapport['erreurs'] = array_values(array_diff($rapport['erreurs'], [$sansDate]));
+        $rapport['entry_date'] = $m[2];
+    }
+
     if (($rapport['entry_date'] ?? $m[2]) !== $m[2]) {
         $rapport['avertissements'][] = "Date du sujet ({$m[2]}) différente de celle du rapport ({$rapport['entry_date']}).";
     }
