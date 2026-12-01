@@ -333,6 +333,10 @@ les Z encore dans la boîte, puis la tâche cron :
 15 6 * * * /usr/local/bin/php ~/adhub.fr/cron/caisses/z_quotidien_mail.php >/dev/null 2>&1
 ```
 
+Sans date, le script relit les courriels des 45 derniers jours et passe ceux déjà importés : une
+nuit sans cron, ou un Z arrivé en retard, se rattrape au passage suivant. Un sujet encodé
+(`=?UTF-8?Q?…?=`) et un Z sans ligne « Couvert(s) » (0 couvert) sont acceptés.
+
 Chaque passage est tracé dans le menu **Caisses**. Un `.eml` enregistré s'importe aussi :
 `php cron/caisses/z_quotidien_mail.php fichier.eml`.
 

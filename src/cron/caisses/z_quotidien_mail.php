@@ -7,7 +7,9 @@
  * mot de passe, pas d'extension IMAP. Les courriels ne sont ni déplacés ni supprimés.
  *
  * Usage :
- *   php cron/caisses/z_quotidien_mail.php                 -> courriels reçus ces 3 derniers jours
+ *   php cron/caisses/z_quotidien_mail.php                 -> courriels reçus ces 45 derniers jours
+ *                                                            (un Z déjà importé n'est pas relu : une nuit
+ *                                                            manquée se rattrape toute seule)
  *   php cron/caisses/z_quotidien_mail.php --jours=60      -> rattrapage sur 60 jours
  *   php cron/caisses/z_quotidien_mail.php --tout          -> toute la boîte
  *   php cron/caisses/z_quotidien_mail.php fichier.eml     -> un courriel enregistré (.eml)
@@ -75,11 +77,19 @@ function z_fichiers_boite(string $maildir, ?int $depuis): array
     return $fichiers;
 }
 
-/** Repère vite un Z de L'Addition sans décoder tout le courriel. */
+/**
+ * Repère vite un Z de L'Addition sans décoder tout le courriel. Le sujet peut être
+ * encodé (« =?UTF-8?Q?…Z_quotidien…?= ») : on accepte toute écriture de « Z quotidien »
+ * ou un sujet encodé, z_lire_courriel tranche ensuite sur le sujet décodé.
+ */
 function z_ressemble(string $chemin): bool
 {
     $debut = (string) @file_get_contents($chemin, false, null, 0, 20000);
-    return stripos($debut, 'laddition.com') !== false && stripos($debut, 'Z quotidien') !== false;
+    if (stripos($debut, 'laddition.com') === false) {
+        return false;
+    }
+    return preg_match('/Z[ _]quotidien/i', $debut) === 1
+        || preg_match('/^Subject:\s*=\?/mi', $debut) === 1;
 }
 
 // ------------------------------------------------------------------------ main
@@ -88,7 +98,7 @@ $opts  = array_slice($argv, 1);
 $force = in_array('--force', $opts, true);
 $test  = in_array('--test', $opts, true);
 $tout  = in_array('--tout', $opts, true);
-$jours = 3;
+$jours = 45; // un Z déjà importé est passé : relire large ne coûte presque rien
 $cibles = [];
 foreach ($opts as $o) {
     if (preg_match('/^--jours=(\d+)$/', $o, $m)) {
