@@ -879,3 +879,38 @@ a.kpi:hover { border-color: var(--ad-border-strong); box-shadow: var(--ad-shadow
   .treso-value { font-size: 2.2rem; }
   .treso-side { grid-template-columns: 1fr 1fr; gap: 8px 20px; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Audit responsive (déc. 2026)                                        */
+/* ------------------------------------------------------------------ */
+
+/* Barre du haut entre 992 et 1280 px (tablette paysage, petit portable) :
+   tout tient sur une ligne. Guide, OneDrive et « Une idée ? » passent en icônes
+   (libellé au survol), le nom de la société est raccourci. */
+.hub-nav-societe { display: inline-block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 992px) and (max-width: 1279.98px) {
+  .hub-topbar .hub-topbar-inner { padding: 0 20px; gap: 14px; }
+  .hub-nav { gap: 2px; min-width: 0; }
+  .hub-nav > a, .hub-nav > .dropdown > button { padding: 8px 9px; white-space: nowrap; }
+  .hub-nav-label { display: none; }
+  .hub-nav-societe { max-width: 150px; }
+  .hub-user-btn .d-xl-inline { display: none !important; }
+}
+@media (max-width: 991.98px) {
+  .hub-nav-societe { max-width: none; white-space: normal; }
+}
+
+/* Pastilles de type : jamais coupées sur plusieurs lignes (tableaux sur mobile) */
+.type-chip { white-space: nowrap; }
+
+/* Filtres en haut d'une carte (Banque → Dernières opérations) : pleine largeur sur mobile */
+@media (max-width: 575.98px) {
+  .hub-filtres { width: 100%; margin-left: 0 !important; flex-wrap: wrap; }
+  .hub-filtres .form-select { flex: 1 1 100%; min-width: 0; }
+}
+
+/* Objectifs : la colonne de saisie reste visible sur téléphone */
+.objectif-col { width: 200px; }
+@media (max-width: 575.98px) {
+  .objectif-col { width: 120px; }
+}
