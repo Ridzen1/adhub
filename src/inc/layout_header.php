@@ -86,7 +86,7 @@ $assetV = @filemtime(__DIR__ . '/../assets/adhub.css') ?: 1;
       <div class="dropdown">
         <button type="button" class="<?= $enSociete ? 'active' : '' ?>" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
           <?= icon('building', 16) ?>
-          <?= $enSociete && $nomSocieteCourante ? h($nomSocieteCourante) : 'Sociétés' ?>
+          <span class="hub-nav-societe"><?= $enSociete && $nomSocieteCourante ? h($nomSocieteCourante) : 'Sociétés' ?></span>
           <span class="hub-caret"><?= icon('chevron', 14) ?></span>
         </button>
         <div class="dropdown-menu hub-companies-menu">
@@ -147,17 +147,17 @@ $assetV = @filemtime(__DIR__ . '/../assets/adhub.css') ?: 1;
       <?php endif; ?>
 
       <?php if (voit_onedrive_reserve()): ?>
-        <a href="<?= h(ONEDRIVE_RESERVE_URL) ?>" target="_blank" rel="noopener noreferrer" title="Ouvrir le dossier OneDrive (nouvel onglet)">
-          <?= icon('layers', 16) ?> OneDrive
+        <a href="<?= h(ONEDRIVE_RESERVE_URL) ?>" target="_blank" rel="noopener noreferrer" title="Ouvrir le dossier OneDrive (nouvel onglet)" aria-label="OneDrive">
+          <?= icon('layers', 16) ?> <span class="hub-nav-label">OneDrive</span>
         </a>
       <?php endif; ?>
 
-      <a href="/pages/guide.php" class="<?= $navPage === 'guide' ? 'active' : '' ?>">
-        <?= icon('file', 16) ?> Guide
+      <a href="/pages/guide.php" class="<?= $navPage === 'guide' ? 'active' : '' ?>" title="Guide d'utilisation" aria-label="Guide">
+        <?= icon('file', 16) ?> <span class="hub-nav-label">Guide</span>
       </a>
 
-      <a href="/pages/remonter.php" class="<?= $navPage === 'remonter' ? 'active' : '' ?>" title="Signaler un problème ou proposer une amélioration">
-        <?= icon('bulb', 16) ?> Une idée ?
+      <a href="/pages/remonter.php" class="<?= $navPage === 'remonter' ? 'active' : '' ?>" title="Signaler un problème ou proposer une amélioration" aria-label="Une idée ?">
+        <?= icon('bulb', 16) ?> <span class="hub-nav-label">Une idée ?</span>
       </a>
     </nav>
 

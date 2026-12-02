@@ -182,12 +182,15 @@ require __DIR__ . '/../inc/layout_header.php';
       <?= csrf_champ() ?>
       <div class="table-responsive">
         <table class="table align-middle mb-3">
-          <thead><tr><th>Mois</th><th class="text-end">CA N-1</th><th class="text-end">Réalisé</th><th style="width:200px">Objectif (€ TTC)</th></tr></thead>
+          <thead><tr><th>Mois</th><th class="text-end d-none d-sm-table-cell">CA N-1</th><th class="text-end">Réalisé</th><th class="objectif-col">Objectif (€ TTC)</th></tr></thead>
           <tbody>
             <?php foreach ($bilan as $cle => $b): ?>
               <tr>
-                <td class="fw-semibold"><?= h(ucfirst(format_mois_fr($annee, $b['mois']))) ?></td>
-                <td class="text-end text-muted"><?= $b['ca_n1'] !== null ? eur($b['ca_n1']) : '—' ?></td>
+                <td class="fw-semibold">
+                  <?= h(ucfirst(format_mois_fr($annee, $b['mois']))) ?>
+                  <div class="small text-muted fw-normal text-nowrap d-sm-none">N-1 : <?= $b['ca_n1'] !== null ? eur($b['ca_n1']) : '—' ?></div>
+                </td>
+                <td class="text-end text-muted d-none d-sm-table-cell"><?= $b['ca_n1'] !== null ? eur($b['ca_n1']) : '—' ?></td>
                 <td class="text-end"><?= $b['realise'] > 0 ? eur($b['realise']) : '<span class="text-muted">—</span>' ?></td>
                 <td>
                   <input type="text" inputmode="decimal" class="form-control form-control-sm text-end" name="objectif[<?= $cle ?>]"

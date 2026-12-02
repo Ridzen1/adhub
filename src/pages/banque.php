@@ -161,7 +161,7 @@ require __DIR__ . '/../inc/layout_header.php';
     <div class="card h-100" id="operations">
       <div class="card-header">
         Dernières opérations
-        <form method="get" class="d-flex gap-2 m-0 ms-auto">
+        <form method="get" class="d-flex gap-2 m-0 ms-auto hub-filtres">
           <input type="hidden" name="id" value="<?= $id ?>">
           <?php if (count($comptes) > 1): ?>
           <select name="compte" class="form-select form-select-sm" onchange="this.form.submit()">
@@ -185,7 +185,7 @@ require __DIR__ . '/../inc/layout_header.php';
             <?php foreach ($operations as $o): ?>
               <tr>
                 <td class="text-nowrap text-muted"><?= date('d/m/Y', strtotime($o['date_operation'])) ?></td>
-                <td><div class="text-truncate" style="max-width:min(420px,50vw)" title="<?= h($o['libelle']) ?>"><?= h($o['libelle'] ?: '—') ?></div></td>
+                <td><div class="text-truncate" style="max-width:min(420px,calc(100vw - 270px))" title="<?= h($o['libelle']) ?>"><?= h($o['libelle'] ?: '—') ?></div></td>
                 <?php if (count($comptes) > 1): ?><td class="small text-muted d-none d-md-table-cell"><?= h($o['banque'] ?: $o['compte']) ?></td><?php endif; ?>
                 <td class="text-end fw-semibold text-nowrap <?= (float) $o['montant'] > 0 ? 'text-success' : '' ?>"><?= ((float) $o['montant'] > 0 ? '+' : '') . eur((float) $o['montant'], 2) ?></td>
               </tr>
