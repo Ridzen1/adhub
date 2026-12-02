@@ -914,3 +914,7 @@ a.kpi:hover { border-color: var(--ad-border-strong); box-shadow: var(--ad-shadow
 @media (max-width: 575.98px) {
   .objectif-col { width: 120px; }
 }
+@media (min-width: 1280px) and (max-width: 1439.98px) {
+  .hub-nav-societe { max-width: 200px; }
+  .hub-user-btn .d-xl-inline { display: none !important; }
+}
