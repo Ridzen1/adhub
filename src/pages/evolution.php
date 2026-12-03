@@ -28,7 +28,7 @@ if ($historique) {
     if ($annee < 2000 || $annee > (int) date('Y')) {
         $annee = (int) date('Y');
     }
-    $lignes = $vue === 'annee' ? comparaison_mois_annee($id, $annee) : comparaison_semaines($id, 12);
+    $lignes = $vue === 'annee' ? comparaison_mois_annee($id, $annee, null, true) : comparaison_semaines($id, 12);
     $totCa = array_sum(array_column($lignes, 'ca'));
     $totN1 = array_sum(array_column($lignes, 'ca_n1'));
     $sansN1 = array_merge([], ...array_column($lignes, 'jours_sans_n1'));
@@ -39,6 +39,10 @@ if ($historique) {
     $bornes = $choix !== '' ? bornes_choisies($vue, $choix) : null;
     if ($bornes === null) {
         $choix = '';
+        // Mois en cours : du 1er à hier, face au même mois civil N-1 (le 1er du mois, rien de complet)
+        if ($vue === 'mois') {
+            $bornes = bornes_choisies('mois', date('Y-m'));
+        }
     }
     // Date de référence de la période affichée, pour les flèches et le passage d'un onglet à l'autre
     // (sans choix : la période en cours ; le lundi ou le 1er, elle commence aujourd'hui)
@@ -61,7 +65,7 @@ if ($historique) {
     }
     $anneeMin = min(premiere_annee_saisie($id), (int) $hier->format('Y') - 1);
     $comp  = comparatif_periode($id, $vue, $bornes);
-    $serie = serie_comparee($id, $comp['bornes']['debut'], $comp['bornes']['fin'], $comp['bornes']['n1_debut']);
+    $serie = serie_comparee($id, $comp['bornes']['debut'], $comp['bornes']['fin'], $comp['bornes']['n1_debut'], !empty($comp['bornes']['calendaire']));
 }
 
 /**
@@ -227,11 +231,9 @@ if (!$historique && $choix !== '') {
 
 <div class="alert alert-light border mt-4 small">
   <strong>Méthode de comparaison :</strong>
-  chaque jour est comparé au même jour de la semaine l'an dernier, 364 jours plus tôt (52 semaines).
   <?= $vue === 'annee'
-      ? 'Un mois est donc comparé à une période de même longueur décalée d\'un ou deux jours (novembre 2026 ↔ 2 novembre – 1er décembre 2025), avec autant de samedis et de dimanches des deux côtés.'
-      : 'Une semaine du lundi au dimanche est comparée à la semaine du lundi au dimanche de même rang l\'an dernier.' ?>
-  Le mois en cours s'arrête à hier, des deux côtés.
+      ? 'chaque mois est comparé au même mois de l\'an dernier, du 1er au 30 ou 31 (novembre 2026 ↔ novembre 2025). Le mois en cours va du 1er à hier, face aux mêmes dates l\'an dernier.'
+      : 'chaque jour est comparé au même jour de la semaine l\'an dernier, 364 jours plus tôt (52 semaines) : une semaine du lundi au dimanche est comparée à la semaine du lundi au dimanche de même rang l\'an dernier. La semaine en cours s\'arrête à hier, des deux côtés.' ?>
 </div>
 
 <script>
@@ -337,12 +339,14 @@ new Chart(document.getElementById('chartHisto'), {
 
 <div class="alert alert-light border mt-4 small">
   <strong>Méthode de comparaison :</strong>
-  la référence est prise 364 jours plus tôt (52 semaines), et non à la même date, pour comparer
-  un vendredi à un vendredi. Le jour de la semaine pèse davantage que la date dans l'activité
-  d'un restaurant.
-  <?php if ($vue === 'mois'): ?>
-    Le mois est comparé au même nombre de jours l'an dernier, décalé d'un ou deux jours
-    pour garder autant de samedis et de dimanches des deux côtés. Un mois pas encore terminé s'arrête à hier.
+  <?php if (!empty($comp['bornes']['calendaire'])): ?>
+    le mois est comparé au même mois de l'an dernier, du 1er au 30 ou 31, date à date
+    (le 1er novembre 2026 face au 1er novembre 2025). Un mois pas encore terminé va du 1er à hier,
+    face aux mêmes dates l'an dernier. Les jours de la semaine ne tombent donc pas forcément les mêmes.
+  <?php else: ?>
+    la référence est prise 364 jours plus tôt (52 semaines), et non à la même date, pour comparer
+    un vendredi à un vendredi. Le jour de la semaine pèse davantage que la date dans l'activité
+    d'un restaurant.
   <?php endif; ?>
 </div>
 
