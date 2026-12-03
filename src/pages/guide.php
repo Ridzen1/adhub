@@ -122,10 +122,10 @@ semaines et chaque mois de l'année à l'année précédente.</p>
 <ul>
   <li>Dans <strong>Jour</strong>, <strong>Semaine</strong> et <strong>Mois</strong>, le calendrier (ou les flèches)
       permet de choisir n'importe quel jour, n'importe quelle semaine ou n'importe quel mois passé.</li>
-  <li>Chaque jour est toujours comparé au <strong>même jour de la semaine</strong> l'an dernier, 52 semaines
+  <li>Un jour ou une semaine est comparé au <strong>même jour de la semaine</strong> l'an dernier, 52 semaines
       plus tôt (un vendredi avec un vendredi), car c'est ce qui compte en restauration.</li>
-  <li>Un mois est donc comparé à une période de même longueur décalée d'un ou deux jours : novembre 2026
-      est comparé au 2 novembre – 1er décembre 2025, avec autant de samedis et de dimanches des deux côtés.</li>
+  <li>Dans les vues <strong>Mois</strong> et <strong>Mois par mois</strong>, un mois est comparé au
+      <strong>même mois de l'an dernier, du 1er au 30 ou 31</strong> : novembre 2026 face à novembre 2025.</li>
   <li>La semaine et le mois en cours s'arrêtent à hier, des deux côtés.</li>
   <li>Les jours sans chiffres l'an dernier (fermeture, jour férié, historique absent) sont signalés.
       S'il n'y a aucun chiffre l'an dernier, aucune comparaison n'est affichée.</li>

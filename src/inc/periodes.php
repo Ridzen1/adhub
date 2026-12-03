@@ -15,10 +15,13 @@ require_once __DIR__ . '/daily.php';
  * On recule donc de 364 jours (52 semaines pile), ce qui conserve toujours le
  * jour de la semaine, au prix d'un décalage d'un ou deux jours dans le calendrier.
  *
- * La règle vaut pour TOUTES les périodes (jour, semaine, mois, année) : chaque
- * jour de la période est comparé au jour situé 364 jours plus tôt. Le mois de
- * novembre 2026 (1er → 30) est ainsi comparé au 2 novembre → 1er décembre 2025 :
- * même nombre de lundis, de vendredis, de dimanches des deux côtés.
+ * La règle vaut pour le jour, la semaine, le tableau de bord et les objectifs.
+ *
+ * EXCEPTION — mois civil dans l'onglet Évolution (demande de Kader, 2026-12-03)
+ * Dans les vues « Mois » et « Mois par mois » de l'onglet Évolution, un mois est
+ * comparé au même mois civil de N-1, du 1er au 30/31 (novembre 2026 ↔ novembre
+ * 2025). Un mois en cours va du 1er à hier, face aux mêmes dates N-1.
+ * Voir date_n1_mois() et le paramètre $calendaire.
  *
  * Les jours qui ont un CA cette année mais aucune donnée l'an dernier (fermeture,
  * jour férié, historique non chargé) sont comptés et signalés à l'écran.
@@ -35,6 +38,31 @@ const MOIS_FR = [1 => 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'ju
 function date_n1(string $date): string
 {
     return (new DateTimeImmutable($date))->modify('-' . DECALAGE_N1_JOURS . ' days')->format('Y-m-d');
+}
+
+/**
+ * Même date l'an dernier (mois civil). Le 29 février n'a pas d'équivalent une
+ * année non bissextile : retourne null.
+ */
+function date_n1_mois(string $date): ?string
+{
+    [$a, $m, $j] = array_map('intval', explode('-', $date));
+    return checkdate($m, $j, $a - 1) ? sprintf('%04d-%02d-%02d', $a - 1, $m, $j) : null;
+}
+
+/**
+ * Bornes N-1 d'une période en mois civil : mêmes dates l'an dernier ; une fin de
+ * mois reste une fin de mois (28 février ↔ 29 février d'une année bissextile).
+ */
+function bornes_n1_mois(string $debut, string $fin): array
+{
+    $finN1 = (new DateTimeImmutable($fin))->modify('first day of this month')->modify('-1 year');
+    $estFinDeMois = $fin === (new DateTimeImmutable($fin))->format('Y-m-t');
+    return [
+        'n1_debut' => (new DateTimeImmutable($debut))->modify('first day of this month')->modify('-1 year')
+                          ->modify('+' . ((int) substr($debut, 8, 2) - 1) . ' days')->format('Y-m-d'),
+        'n1_fin'   => $estFinDeMois ? $finN1->format('Y-m-t') : (date_n1_mois($fin) ?? $finN1->format('Y-m-t')),
+    ];
 }
 
 /**
@@ -68,13 +96,15 @@ function ca_par_jour(int $projectId, string $debut, string $fin): array
  * Jours de la période qui ont un CA mais dont le jour N-1 (364 jours plus tôt)
  * n'a aucune donnée. Liste de dates de l'année en cours.
  */
-function jours_sans_n1(int $projectId, string $debut, string $fin): array
+function jours_sans_n1(int $projectId, string $debut, string $fin, bool $calendaire = false): array
 {
     $actuels = ca_par_jour($projectId, $debut, $fin);
-    $n1s     = ca_par_jour($projectId, date_n1($debut), date_n1($fin));
+    $b       = $calendaire ? bornes_n1_mois($debut, $fin) : ['n1_debut' => date_n1($debut), 'n1_fin' => date_n1($fin)];
+    $n1s     = ca_par_jour($projectId, $b['n1_debut'], $b['n1_fin']);
     $manque  = [];
     foreach (array_keys($actuels) as $jour) {
-        if (!isset($n1s[date_n1($jour)])) {
+        $jn1 = $calendaire ? date_n1_mois($jour) : date_n1($jour);
+        if ($jn1 === null || !isset($n1s[$jn1])) {
             $manque[] = $jour;
         }
     }
@@ -196,7 +226,7 @@ function bornes_choisies(string $vue, string $choix, ?DateTimeImmutable $aujourd
         $fin     = min($finMois, $hier);
         $libelle = 'Mois de ' . MOIS_FR[(int) $debut->format('n')] . ' ' . $debut->format('Y')
                  . ($fin < $finMois ? ' (au ' . $fin->format('d/m/Y') . ')' : '');
-        return bornes_avec_n1($libelle, $debut, $fin);
+        return bornes_avec_n1($libelle, $debut, $fin, true);
     }
 
     if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $choix, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1]) || (int) $m[1] < 2000) {
@@ -223,15 +253,18 @@ function bornes_choisies(string $vue, string $choix, ?DateTimeImmutable $aujourd
  * Ajoute la période de comparaison : même longueur, mêmes jours de la semaine
  * (52 semaines plus tôt).
  */
-function bornes_avec_n1(string $libelle, DateTimeImmutable $debut, DateTimeImmutable $fin): array
+function bornes_avec_n1(string $libelle, DateTimeImmutable $debut, DateTimeImmutable $fin, bool $calendaire = false): array
 {
-    return [
-        'libelle'   => $libelle,
-        'debut'     => $debut->format('Y-m-d'),
-        'fin'       => $fin->format('Y-m-d'),
-        'n1_debut'  => $debut->modify('-' . DECALAGE_N1_JOURS . ' days')->format('Y-m-d'),
-        'n1_fin'    => $fin->modify('-' . DECALAGE_N1_JOURS . ' days')->format('Y-m-d'),
+    $b = [
+        'libelle'    => $libelle,
+        'debut'      => $debut->format('Y-m-d'),
+        'fin'        => $fin->format('Y-m-d'),
+        'n1_debut'   => $debut->modify('-' . DECALAGE_N1_JOURS . ' days')->format('Y-m-d'),
+        'n1_fin'     => $fin->modify('-' . DECALAGE_N1_JOURS . ' days')->format('Y-m-d'),
+        'calendaire' => $calendaire,
     ];
+    // Mois civil (onglet Évolution) : mêmes dates l'an dernier
+    return $calendaire ? array_merge($b, bornes_n1_mois($b['debut'], $b['fin'])) : $b;
 }
 
 /**
@@ -257,7 +290,7 @@ function comparatif_periode(int $projectId, string $vue, ?array $bornes = null):
         // Sans données N-1, toute comparaison est trompeuse : on le signale.
         // Le lundi ou le 1er du mois, aucun jour n'est encore complet : pas d'écart affiché.
         'n1_disponible' => $n1['jours_saisis'] > 0 && $b['fin'] < date('Y-m-d'),
-        'jours_sans_n1' => jours_sans_n1($projectId, $b['debut'], $b['fin']),
+        'jours_sans_n1' => jours_sans_n1($projectId, $b['debut'], $b['fin'], !empty($b['calendaire'])),
     ];
 }
 
@@ -278,8 +311,11 @@ function premiere_annee_saisie(int $projectId): int
  * Les jours sans saisie sont conservés à 0 pour ne pas déformer le graphique ;
  * 'n1_manquant' dit si le jour N-1 n'a aucune donnée.
  */
-function serie_comparee(int $projectId, string $debut, string $fin, ?string $n1Debut = null): array
+function serie_comparee(int $projectId, string $debut, string $fin, ?string $n1Debut = null, bool $calendaire = false): array
 {
+    if ($calendaire) {
+        return serie_comparee_mois($projectId, $debut, $fin);
+    }
     $n1Debut ??= date_n1($debut);
     $nbJours = (new DateTimeImmutable($debut))->diff(new DateTimeImmutable($fin))->days;
     $n1Fin   = (new DateTimeImmutable($n1Debut))->modify("+{$nbJours} days")->format('Y-m-d');
@@ -313,12 +349,39 @@ function serie_comparee(int $projectId, string $debut, string $fin, ?string $n1D
 }
 
 /**
+ * Variante mois civil : chaque jour face à la même date l'an dernier
+ * (le 29 février n'a pas d'équivalent une année non bissextile).
+ */
+function serie_comparee_mois(int $projectId, string $debut, string $fin): array
+{
+    $b       = bornes_n1_mois($debut, $fin);
+    $actuels = ca_par_jour($projectId, $debut, $fin);
+    $n1s     = ca_par_jour($projectId, $b['n1_debut'], $b['n1_fin']);
+    $serie   = [];
+    for ($c = new DateTimeImmutable($debut); $c->format('Y-m-d') <= $fin; $c = $c->modify('+1 day')) {
+        $jour   = $c->format('Y-m-d');
+        $jourN1 = date_n1_mois($jour);
+        $serie[] = [
+            'date'        => $jour,
+            'libelle'     => $c->format('d/m'),
+            'jour'        => libelle_jour($jour),
+            'date_n1'     => $jourN1,
+            'jour_n1'     => $jourN1 ? libelle_jour($jourN1, true) : '—',
+            'ca'          => $actuels[$jour] ?? 0.0,
+            'ca_n1'       => $jourN1 ? ($n1s[$jourN1] ?? 0.0) : 0.0,
+            'n1_manquant' => $jourN1 === null || !isset($n1s[$jourN1]),
+        ];
+    }
+    return $serie;
+}
+
+/**
  * Comparaison d'un ensemble de périodes (mois, semaines) à leur équivalent N-1.
  * $periodes : liste de ['cle', 'libelle', 'debut', 'fin'] ; une période qui
  * dépasse $jusquau est tronquée à cette date (des deux côtés), une période
  * qui commence après est ignorée.
  */
-function comparer_periodes(int $projectId, array $periodes, string $jusquau): array
+function comparer_periodes(int $projectId, array $periodes, string $jusquau, bool $calendaire = false): array
 {
     if (!$periodes) {
         return [];
@@ -326,7 +389,8 @@ function comparer_periodes(int $projectId, array $periodes, string $jusquau): ar
     $min = min(array_column($periodes, 'debut'));
     $max = min($jusquau, max(array_column($periodes, 'fin')));
     $actuels = ca_par_jour($projectId, $min, $max);
-    $n1s     = ca_par_jour($projectId, date_n1($min), date_n1($max));
+    $bN1     = $calendaire ? bornes_n1_mois($min, $max) : ['n1_debut' => date_n1($min), 'n1_fin' => date_n1($max)];
+    $n1s     = ca_par_jour($projectId, $bN1['n1_debut'], $bN1['n1_fin']);
 
     $out = [];
     foreach ($periodes as $p) {
@@ -334,22 +398,28 @@ function comparer_periodes(int $projectId, array $periodes, string $jusquau): ar
             continue;
         }
         $fin = min($p['fin'], $jusquau);
+        $n1  = $calendaire ? bornes_n1_mois($p['debut'], $fin) : ['n1_debut' => date_n1($p['debut']), 'n1_fin' => date_n1($fin)];
         $ca = $caN1 = 0.0;
         $sansN1 = [];
         for ($j = new DateTimeImmutable($p['debut']); $j->format('Y-m-d') <= $fin; $j = $j->modify('+1 day')) {
             $jour = $j->format('Y-m-d');
-            $jn1  = $j->modify('-' . DECALAGE_N1_JOURS . ' days')->format('Y-m-d');
+            $jn1  = $calendaire ? date_n1_mois($jour) : $j->modify('-' . DECALAGE_N1_JOURS . ' days')->format('Y-m-d');
             $ca   += $actuels[$jour] ?? 0.0;
-            $caN1 += $n1s[$jn1] ?? 0.0;
-            if (isset($actuels[$jour]) && !isset($n1s[$jn1])) {
+            if (isset($actuels[$jour]) && ($jn1 === null || !isset($n1s[$jn1]))) {
                 $sansN1[] = $jour;
+            }
+        }
+        // CA N-1 : toute la période de référence (en mois civil, un 29 février N-1 compte aussi)
+        foreach ($n1s as $jn1 => $v) {
+            if ($jn1 >= $n1['n1_debut'] && $jn1 <= $n1['n1_fin']) {
+                $caN1 += $v;
             }
         }
         $out[] = $p + [
             'fin_calcul'    => $fin,
             'en_cours'      => $fin < $p['fin'],
-            'n1_debut'      => date_n1($p['debut']),
-            'n1_fin'        => date_n1($fin),
+            'n1_debut'      => $n1['n1_debut'],
+            'n1_fin'        => $n1['n1_fin'],
             'ca'            => $ca,
             'ca_n1'         => $caN1,
             'var'           => variation($ca, $caN1),
@@ -360,9 +430,10 @@ function comparer_periodes(int $projectId, array $periodes, string $jusquau): ar
 }
 
 /**
- * Les mois d'une année, chacun comparé aux mêmes jours de la semaine N-1.
+ * Les mois d'une année, chacun comparé aux mêmes jours de la semaine N-1,
+ * ou au même mois civil N-1 si $calendaire (onglet Évolution).
  */
-function comparaison_mois_annee(int $projectId, int $annee, ?string $jusquau = null): array
+function comparaison_mois_annee(int $projectId, int $annee, ?string $jusquau = null, bool $calendaire = false): array
 {
     $periodes = [];
     for ($m = 1; $m <= 12; $m++) {
@@ -374,7 +445,7 @@ function comparaison_mois_annee(int $projectId, int $annee, ?string $jusquau = n
             'fin'     => $d->format('Y-m-t'),
         ];
     }
-    return comparer_periodes($projectId, $periodes, $jusquau ?? (new DateTimeImmutable('yesterday'))->format('Y-m-d'));
+    return comparer_periodes($projectId, $periodes, $jusquau ?? (new DateTimeImmutable('yesterday'))->format('Y-m-d'), $calendaire);
 }
 
 /**
