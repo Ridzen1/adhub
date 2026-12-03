@@ -167,25 +167,80 @@ function bornes_periode(string $vue, ?DateTimeImmutable $reference = null): arra
             break;
     }
 
-    // Période de comparaison : même longueur, mêmes jours de la semaine (52 semaines plus tôt)
-    $n1Debut = $debut->modify('-' . DECALAGE_N1_JOURS . ' days');
-    $n1Fin   = $fin->modify('-' . DECALAGE_N1_JOURS . ' days');
+    return bornes_avec_n1($libelle, $debut, $fin);
+}
 
+/**
+ * Bornes d'une période choisie dans le calendrier, et de sa référence N-1.
+ *
+ * $vue 'jour'    : $choix = 'AAAA-MM-JJ', le jour lui-même ;
+ * $vue 'semaine' : $choix = 'AAAA-MM-JJ', la semaine (lundi → dimanche) qui le contient ;
+ * $vue 'mois'    : $choix = 'AAAA-MM', le mois civil entier.
+ *
+ * Une période pas encore terminée s'arrête à hier (des deux côtés).
+ * Retourne null si le choix est invalide ou dans le futur.
+ */
+function bornes_choisies(string $vue, string $choix, ?DateTimeImmutable $aujourdhui = null): ?array
+{
+    $hier = ($aujourdhui ?? new DateTimeImmutable('today'))->modify('-1 day');
+
+    if ($vue === 'mois') {
+        if (!preg_match('/^(\d{4})-(\d{2})$/', $choix, $m) || !checkdate((int) $m[2], 1, (int) $m[1]) || (int) $m[1] < 2000) {
+            return null;
+        }
+        $debut = new DateTimeImmutable($choix . '-01');
+        if ($debut > $hier) {
+            return null;
+        }
+        $finMois = $debut->modify('last day of this month');
+        $fin     = min($finMois, $hier);
+        $libelle = 'Mois de ' . MOIS_FR[(int) $debut->format('n')] . ' ' . $debut->format('Y')
+                 . ($fin < $finMois ? ' (au ' . $fin->format('d/m/Y') . ')' : '');
+        return bornes_avec_n1($libelle, $debut, $fin);
+    }
+
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $choix, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1]) || (int) $m[1] < 2000) {
+        return null;
+    }
+    $jour = new DateTimeImmutable($choix);
+    if ($jour > $hier) {
+        return null;
+    }
+
+    if ($vue === 'semaine') {
+        $debut  = $jour->modify('monday this week');
+        $finSem = $debut->modify('+6 days');
+        $fin    = min($finSem, $hier);
+        $libelle = 'Semaine du ' . libelle_jour($debut->format('Y-m-d')) . ' au ' . libelle_jour($finSem->format('Y-m-d'), true)
+                 . ($fin < $finSem ? ' (au ' . $fin->format('d/m') . ')' : '');
+        return bornes_avec_n1($libelle, $debut, $fin);
+    }
+
+    return bornes_avec_n1('Journée du ' . libelle_jour($choix, true), $jour, $jour);
+}
+
+/**
+ * Ajoute la période de comparaison : même longueur, mêmes jours de la semaine
+ * (52 semaines plus tôt).
+ */
+function bornes_avec_n1(string $libelle, DateTimeImmutable $debut, DateTimeImmutable $fin): array
+{
     return [
         'libelle'   => $libelle,
         'debut'     => $debut->format('Y-m-d'),
         'fin'       => $fin->format('Y-m-d'),
-        'n1_debut'  => $n1Debut->format('Y-m-d'),
-        'n1_fin'    => $n1Fin->format('Y-m-d'),
+        'n1_debut'  => $debut->modify('-' . DECALAGE_N1_JOURS . ' days')->format('Y-m-d'),
+        'n1_fin'    => $fin->modify('-' . DECALAGE_N1_JOURS . ' days')->format('Y-m-d'),
     ];
 }
 
 /**
  * Comparatif complet prêt à afficher.
+ * $bornes : période choisie (bornes_choisies) ; sinon la période en cours de $vue.
  */
-function comparatif_periode(int $projectId, string $vue): array
+function comparatif_periode(int $projectId, string $vue, ?array $bornes = null): array
 {
-    $b = bornes_periode($vue);
+    $b = $bornes ?? bornes_periode($vue);
 
     $actuel = totaux_periode($projectId, $b['debut'], $b['fin']);
     $n1     = totaux_periode($projectId, $b['n1_debut'], $b['n1_fin']);
@@ -204,6 +259,17 @@ function comparatif_periode(int $projectId, string $vue): array
         'n1_disponible' => $n1['jours_saisis'] > 0 && $b['fin'] < date('Y-m-d'),
         'jours_sans_n1' => jours_sans_n1($projectId, $b['debut'], $b['fin']),
     ];
+}
+
+/**
+ * Première année avec une saisie pour ce projet (bornes du sélecteur de mois).
+ */
+function premiere_annee_saisie(int $projectId): int
+{
+    $stmt = get_db()->prepare("SELECT MIN(entry_date) FROM daily_entries WHERE project_id = :pid AND ca_ttc > 0");
+    $stmt->execute(['pid' => $projectId]);
+    $min = $stmt->fetchColumn();
+    return $min ? (int) substr((string) $min, 0, 4) : (int) date('Y') - 1;
 }
 
 /**

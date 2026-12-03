@@ -33,7 +33,34 @@ if ($historique) {
     $totN1 = array_sum(array_column($lignes, 'ca_n1'));
     $sansN1 = array_merge([], ...array_column($lignes, 'jours_sans_n1'));
 } else {
-    $comp  = comparatif_periode($id, $vue);
+    // Période choisie dans le calendrier : ?date=AAAA-MM-JJ (jour, semaine) ou ?mois=AAAA-MM
+    $hier   = new DateTimeImmutable('yesterday');
+    $choix  = $vue === 'mois' ? (string) ($_GET['mois'] ?? '') : (string) ($_GET['date'] ?? '');
+    $bornes = $choix !== '' ? bornes_choisies($vue, $choix) : null;
+    if ($bornes === null) {
+        $choix = '';
+    }
+    // Date de référence de la période affichée, pour les flèches et le passage d'un onglet à l'autre
+    // (sans choix : la période en cours ; le lundi ou le 1er, elle commence aujourd'hui)
+    $refJour = new DateTimeImmutable(($bornes ?? bornes_periode($vue))['fin']);
+    switch ($vue) {
+        case 'jour':
+            $precedent = '&date=' . $refJour->modify('-1 day')->format('Y-m-d');
+            $suivant   = $refJour < $hier ? '&date=' . $refJour->modify('+1 day')->format('Y-m-d') : null;
+            break;
+        case 'semaine':
+            $lundi     = $refJour->modify('monday this week');
+            $precedent = '&date=' . $lundi->modify('-7 days')->format('Y-m-d');
+            $suivant   = $lundi->modify('+7 days') <= $hier ? '&date=' . $lundi->modify('+7 days')->format('Y-m-d') : null;
+            break;
+        default:
+            $premier   = $refJour->modify('first day of this month');
+            $precedent = '&mois=' . $premier->modify('-1 month')->format('Y-m');
+            $suivant   = $premier->modify('+1 month') <= $hier ? '&mois=' . $premier->modify('+1 month')->format('Y-m') : null;
+            break;
+    }
+    $anneeMin = min(premiere_annee_saisie($id), (int) $hier->format('Y') - 1);
+    $comp  = comparatif_periode($id, $vue, $bornes);
     $serie = serie_comparee($id, $comp['bornes']['debut'], $comp['bornes']['fin'], $comp['bornes']['n1_debut']);
 }
 
@@ -64,14 +91,69 @@ require __DIR__ . '/../inc/layout_header.php';
 
 <?= company_header($project, 'evolution') ?>
 
+<?php
+// En passant de Jour à Semaine ou Mois, on garde la date choisie
+$garde = [];
+if (!$historique && $choix !== '') {
+    $garde = ['jour' => '&date=' . $refJour->format('Y-m-d'), 'semaine' => '&date=' . $refJour->format('Y-m-d'), 'mois' => '&mois=' . $refJour->format('Y-m')];
+}
+?>
 <ul class="nav nav-pills mb-3">
-  <?php foreach (['jour' => 'Hier', 'semaine' => 'Semaine', 'mois' => 'Mois', 'semaines' => '12 semaines', 'annee' => 'Mois par mois'] as $k => $lab): ?>
+  <?php foreach (['jour' => 'Jour', 'semaine' => 'Semaine', 'mois' => 'Mois', 'semaines' => '12 semaines', 'annee' => 'Mois par mois'] as $k => $lab): ?>
     <li class="nav-item">
       <a class="nav-link <?= $vue === $k ? 'active' : '' ?>"
-         href="?id=<?= $id ?>&vue=<?= $k ?>"><?= $lab ?></a>
+         href="?id=<?= $id ?>&vue=<?= $k ?><?= $garde[$k] ?? '' ?>"><?= $lab ?></a>
     </li>
   <?php endforeach; ?>
 </ul>
+
+<?php if (!$historique): ?>
+  <form method="get" class="hub-choix-periode d-flex flex-wrap align-items-center gap-2 mb-3">
+    <input type="hidden" name="id" value="<?= $id ?>">
+    <input type="hidden" name="vue" value="<?= h($vue) ?>">
+    <a class="btn btn-sm btn-outline-secondary" href="?id=<?= $id ?>&vue=<?= $vue ?><?= $precedent ?>"
+       title="<?= ['jour' => 'Jour précédent', 'semaine' => 'Semaine précédente', 'mois' => 'Mois précédent'][$vue] ?>">&lsaquo;</a>
+    <?php if ($vue === 'mois'): ?>
+      <?php $moisChoisi = (int) $refJour->format('n'); $anneeChoisie = (int) $refJour->format('Y'); ?>
+      <select class="form-select form-select-sm w-auto" id="choixMois" aria-label="Mois">
+        <?php foreach (MOIS_FR as $n => $nom): ?>
+          <option value="<?= sprintf('%02d', $n) ?>"<?= $n === $moisChoisi ? ' selected' : '' ?>><?= ucfirst($nom) ?></option>
+        <?php endforeach; ?>
+      </select>
+      <select class="form-select form-select-sm w-auto" id="choixAnnee" aria-label="Année">
+        <?php for ($a = (int) $hier->format('Y'); $a >= $anneeMin; $a--): ?>
+          <option value="<?= $a ?>"<?= $a === $anneeChoisie ? ' selected' : '' ?>><?= $a ?></option>
+        <?php endfor; ?>
+      </select>
+      <input type="hidden" name="mois" id="champMois" value="<?= $refJour->format('Y-m') ?>">
+    <?php else: ?>
+      <label class="small text-muted mb-0" for="choixDate"><?= $vue === 'semaine' ? 'Semaine du' : 'Jour' ?></label>
+      <input type="date" class="form-control form-control-sm w-auto" id="choixDate" name="date"
+             value="<?= min($refJour, $hier)->format('Y-m-d') ?>" min="<?= $anneeMin ?>-01-01" max="<?= $hier->format('Y-m-d') ?>">
+    <?php endif; ?>
+    <?php if ($suivant !== null): ?>
+      <a class="btn btn-sm btn-outline-secondary" href="?id=<?= $id ?>&vue=<?= $vue ?><?= $suivant ?>"
+         title="<?= ['jour' => 'Jour suivant', 'semaine' => 'Semaine suivante', 'mois' => 'Mois suivant'][$vue] ?>">&rsaquo;</a>
+    <?php else: ?>
+      <span class="btn btn-sm btn-outline-secondary disabled" aria-hidden="true">&rsaquo;</span>
+    <?php endif; ?>
+    <?php if ($choix !== ''): ?>
+      <a class="btn btn-sm btn-link" href="?id=<?= $id ?>&vue=<?= $vue ?>"><?= ['jour' => 'Hier', 'semaine' => 'Semaine en cours', 'mois' => 'Mois en cours'][$vue] ?></a>
+    <?php endif; ?>
+  </form>
+  <script>
+  (function () {
+    var f = document.querySelector('.hub-choix-periode');
+    var d = document.getElementById('choixDate');
+    if (d) { d.addEventListener('change', function () { if (d.value) f.submit(); }); }
+    var m = document.getElementById('choixMois'), a = document.getElementById('choixAnnee');
+    if (m && a) {
+      var go = function () { document.getElementById('champMois').value = a.value + '-' + m.value; f.submit(); };
+      m.addEventListener('change', go); a.addEventListener('change', go);
+    }
+  })();
+  </script>
+<?php endif; ?>
 
 <?php if ($historique): ?>
 
@@ -259,8 +341,8 @@ new Chart(document.getElementById('chartHisto'), {
   un vendredi à un vendredi. Le jour de la semaine pèse davantage que la date dans l'activité
   d'un restaurant.
   <?php if ($vue === 'mois'): ?>
-    Le mois en cours est comparé au même nombre de jours l'an dernier, décalé d'un ou deux jours
-    pour garder autant de samedis et de dimanches des deux côtés.
+    Le mois est comparé au même nombre de jours l'an dernier, décalé d'un ou deux jours
+    pour garder autant de samedis et de dimanches des deux côtés. Un mois pas encore terminé s'arrête à hier.
   <?php endif; ?>
 </div>
 
