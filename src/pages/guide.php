@@ -120,6 +120,8 @@ HTML,
 <p>L'onglet <strong>Évolution</strong> compare hier, la semaine en cours, le mois en cours, les 12 dernières
 semaines et chaque mois de l'année à l'année précédente.</p>
 <ul>
+  <li>Dans <strong>Jour</strong>, <strong>Semaine</strong> et <strong>Mois</strong>, le calendrier (ou les flèches)
+      permet de choisir n'importe quel jour, n'importe quelle semaine ou n'importe quel mois passé.</li>
   <li>Chaque jour est toujours comparé au <strong>même jour de la semaine</strong> l'an dernier, 52 semaines
       plus tôt (un vendredi avec un vendredi), car c'est ce qui compte en restauration.</li>
   <li>Un mois est donc comparé à une période de même longueur décalée d'un ou deux jours : novembre 2026
