@@ -12,3 +12,5 @@ mock/*/state*.json
 src/config/distributeurs.local.php
 # Jeton Qalimo — ne jamais versionner
 src/config/qalimo.local.php
+# Clé de chiffrement du CRM prospects — ne jamais versionner
+src/config/crm_cle.local.php
