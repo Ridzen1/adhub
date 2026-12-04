@@ -106,6 +106,25 @@ if ($migrationOk && $form === null) {
         if ($moi['admin'] && isset($personnes[(int) ($_GET['pour'] ?? 0)])) {
             $form['personne'] = (int) $_GET['pour'];
         }
+        // Lien pré-rempli (ex. préparé par Claude à partir d'un e-mail) : rien n'est
+        // enregistré tant que la personne n'a pas cliqué sur « Enregistrer ».
+        $texte = fn($k, $max) => isset($_GET[$k]) && is_string($_GET[$k]) ? mb_substr(trim($_GET[$k]), 0, $max) : null;
+        $heure = fn($k) => isset($_GET[$k]) && is_string($_GET[$k]) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $_GET[$k]) ? $_GET[$k] : null;
+        foreach (['titre' => 150, 'lieu' => 190, 'notes' => 4000] as $k => $max) {
+            if (($v = $texte($k, $max)) !== null) {
+                $form[$k] = $v;
+            }
+        }
+        if (($v = $heure('debut')) !== null) {
+            $form['heure_debut'] = $v;
+            $form['heure_fin'] = $heure('fin') ?? date('H:i', strtotime('2000-01-01 ' . $v . ' +1 hour'));
+        }
+        if (isset($_GET['jusquau']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $_GET['jusquau'])) {
+            $form['date_fin'] = (string) $_GET['jusquau'];
+        }
+        if (!empty($_GET['journee'])) {
+            $form['journee'] = '1';
+        }
     }
 }
 
