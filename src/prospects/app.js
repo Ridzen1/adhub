@@ -29,11 +29,11 @@ const plural=(n,s,p)=>n+' '+(n>1?(p||s+'s'):s);
 
 /* ---------- référentiels ---------- */
 const QUAL=[
-  {k:'Chaud',c:'#e5372b',d:'Projet immédiat, prêt à louer ou acheter',r:4},
-  {k:'Tiède',c:'#f5871f',d:'Projet entre 1 et 3 mois',r:3},
-  {k:'À suivre',c:'#f2c230',d:'Projet entre 3 et 6 mois',r:2},
-  {k:'Long terme',c:'#2fa866',d:'Projet à plus de 6 mois',r:1},
-  {k:'Inactif',c:'#e6e8ec',d:'Abandonné, conclu ailleurs ou terminé',r:0}];
+  {k:'Chaud',s:'tout de suite',c:'#e5372b',d:'Projet immédiat, prêt à louer ou acheter',r:4},
+  {k:'Tiède',s:'dans 1 à 3 mois',c:'#f5871f',d:'Projet entre 1 et 3 mois',r:3},
+  {k:'À suivre',s:'dans 3 à 6 mois',c:'#f2c230',d:'Projet entre 3 et 6 mois',r:2},
+  {k:'Long terme',s:'dans plus de 6 mois',c:'#2fa866',d:'Projet à plus de 6 mois',r:1},
+  {k:'Inactif',s:'ne cherche plus',c:'#e6e8ec',d:'Abandonné, conclu ailleurs ou terminé',r:0}];
 const QR=Object.fromEntries(QUAL.map(q=>[q.k,q]));
 const URG2Q={'Immédiat':'Chaud','1 à 3 mois':'Tiède','3 à 6 mois':'À suivre','Plus de 6 mois':'Long terme'};
 const O={
@@ -228,7 +228,7 @@ function bars(rows,fmt){
 function countBy(items,fn){const m=new Map();for(const it of items)for(const v of arr(fn(it))){if(!has(v))continue;const key=String(v).trim();m.set(key,(m.get(key)||0)+1)}return [...m.entries()].map(([l,v])=>({l,v})).sort((a,c)=>c.v-a.v)}
 function qbar(list,label){
   const cnt=QUAL.map(q=>({q,v:list.filter(p=>p.qualif===q.k).length})),none=list.filter(p=>!QR[p.qualif]).length;
-  return `<div class="qrow"><h4>${esc(label)} · ${plural(list.length,'fiche')}</h4><div class="qbar" role="img" aria-label="${esc(label+' : '+cnt.map(x=>x.q.k+' '+x.v).join(', '))}">${cnt.filter(x=>x.v).map(x=>`<i style="flex:${x.v};--q:${x.q.c}" title="${esc(x.q.k+' : '+x.v)}"></i>`).join('')}</div><ul class="qleg">${cnt.map(x=>`<li>${qdot(x.q.k)} ${esc(x.q.k)} <b>${x.v}</b></li>`).join('')}${none?`<li>Non qualifié <b>${none}</b></li>`:''}</ul></div>`;
+  return `<div class="qrow"><h4>${esc(label)} · ${plural(list.length,'fiche')}</h4><div class="qbar" role="img" aria-label="${esc(label+' : '+cnt.map(x=>x.q.k+' '+x.v).join(', '))}">${cnt.filter(x=>x.v).map(x=>`<i style="flex:${x.v};--q:${x.q.c}" title="${esc(x.q.k+' : '+x.v)}"></i>`).join('')}</div><ul class="qleg">${cnt.map(x=>`<li title="${esc(x.q.d)}">${qdot(x.q.k)} ${esc(x.q.k)} <small class="mute">(${esc(x.q.s)})</small> <b>${x.v}</b></li>`).join('')}${none?`<li>Non qualifié <b>${none}</b></li>`:''}</ul></div>`;
 }
 function brackets(vals,edges,labels){return labels.map((l,i)=>({l,v:vals.filter(v=>v>=edges[i]&&v<edges[i+1]).length}))}
 
@@ -246,11 +246,11 @@ function vTableau(){
   const alt=countBy(all,x=>x.p.secteursAlt);
   el.innerHTML=`<h2 class="vt">Tableau de bord</h2>
   <div class="tiles">
-    <div class="tile"><span>Prospects actifs</span><b>${all.length}</b><small>Location ${A.location.length} · Vente ${A.vente.length}</small></div>
-    <div class="tile"><span>Prospects chauds</span><b>${hot}</b><small>projet immédiat</small></div>
+    <div class="tile"><span>Prospects en cours</span><b>${all.length}</b><small>tous ceux qui cherchent encore · location ${A.location.length}, vente ${A.vente.length}</small></div>
+    <div class="tile"><span>Prêts tout de suite</span><b>${hot}</b><small>parmi eux, les « chauds » : projet immédiat</small></div>
     <div class="tile${due.length?' alert':''}"><span>Relances à faire</span><b>${due.length}</b><small>${late?plural(late,'en retard','en retard'):'aucune en retard'}</small></div>
     <div class="tile"><span>Biens en portefeuille</span><b>${bA.length}</b><small>${off} réservé${off>1?'s':''} au réseau</small></div>
-    <div class="tile${purge?' alert':''}"><span>Fiches à purger (RGPD)</span><b>${purge}</b><small>durée de conservation dépassée</small></div>
+    <div class="tile${purge?' alert':''}"><span>Fiches trop anciennes</span><b>${purge}</b><small>plus de ${esc(S.retention)} mois sans contact : à supprimer</small></div>
   </div>
   <div class="dgrid">
     <section class="panelc"><h3>Qualification des prospects</h3><p class="lead">Répartition de toutes les fiches, inactives comprises.</p>${qbar(D.location.filter(p=>!p.anon),'Location')}${qbar(D.vente.filter(p=>!p.anon),'Vente')}</section>
@@ -356,7 +356,7 @@ function vListBody(){
     const nb=isActive(k,p)&&!p.stop?biensFor(k,p).length:0,d=dupsOf(k,p).length,seen=arr(p.hist).filter(e=>e.bien).length;
     const sub2=k==='location'?(p.dossier?'Dossier '+p.dossier.toLowerCase():''):(p.fin==='Comptant'?'Comptant':p.banque||'');
     return `<tr class="${isActive(k,p)?'':'off'}" data-k="${k}" data-id="${esc(p.id)}" tabindex="0">
-    <td data-l="Qualification">${qdot(p.qualif)} <b>${esc(p.qualif||'Non qualifié')}</b></td>
+    <td data-l="Qualification">${qdot(p.qualif)} <b>${esc(p.qualif||'Non qualifié')}</b>${QR[p.qualif]?`<small>${esc(QR[p.qualif].s)}</small>`:''}</td>
     <td data-l="Prospect"><span class="nm">${esc(name(p))}</span>${p.exemple?'<span class="tg ex">Exemple</span>':''}${d?'<span class="tg dup">Doublon ?</span>':''}${p.stop?'<span class="tg stop">Ne plus contacter</span>':''}<small>${esc([p.origine,p.entree&&'entré le '+fmtD(p.entree)].filter(Boolean).join(' · '))}</small></td>
     <td data-l="Contact">${esc(p.tel||'')}<small>${esc(p.email||'')}</small></td>
     <td data-l="Budget" class="n">${esc(k==='location'?(eur(p.budget)?eur(p.budget)+'/mois':'—'):(keur(p.budget)||'—'))}<small>${esc(sub2)}</small></td>
@@ -395,7 +395,7 @@ function vRelances(){
   const grp=(t,items,cls)=>items.length?`<h3>${t} <span>${items.length}</span></h3>${items.map(x=>row(x,cls)).join('')}`:'';
   const noRel=all.filter(x=>!x.p.relance&&(x.p.qualif==='Chaud'||x.p.qualif==='Tiède'));
   const html=grp('En retard',wr.filter(x=>x.p.relance<T),'late')+grp('Aujourd’hui',wr.filter(x=>x.p.relance===T),'today')+grp('7 prochains jours',wr.filter(x=>x.p.relance>T&&x.p.relance<=W),'')+grp('Plus tard',wr.filter(x=>x.p.relance>W),'')+grp('Chauds ou tièdes sans relance prévue',noRel,'');
-  el.innerHTML='<h2 class="vt">Relances</h2><p class="meta">Prospects actifs uniquement ; les personnes en opposition (« ne plus contacter ») n’apparaissent pas. Touche une ligne pour noter l’échange.</p>'+(html||'<p class="empty">Aucune relance prévue. Ajoute une date de prochaine relance sur une fiche pour la retrouver ici.</p>');
+  el.innerHTML='<h2 class="vt">Relances</h2><p class="meta">Prospects en cours uniquement ; les personnes en opposition (« ne plus contacter ») n’apparaissent pas. Touche une ligne pour noter l’échange.</p>'+(html||'<p class="empty">Aucune relance prévue. Ajoute une date de prochaine relance sur une fiche pour la retrouver ici.</p>');
 }
 
 function mentionText(){
@@ -408,11 +408,15 @@ function vRgpd(){
   const soon=fiches.filter(x=>x.end<=lim).sort((a,c)=>a.end.localeCompare(c.end));
   const stops=fiches.filter(x=>x.p.stop);
   const dis=admin&&!ro?'':' disabled';
-  el.innerHTML=`<h2 class="vt">RGPD et paramètres</h2><div class="rgpd">
-  <section class="panelc"><h3>Accès et droits</h3>
-    <p>Chaque collaborateur se connecte avec son propre compte AD'Hub. <b>Lecteur</b> : consultation seule. <b>Contributeur</b> : consulter, créer et modifier les fiches. <b>Éditeur</b> : en plus, régler les paramètres, anonymiser et purger. Les fiches sont chiffrées en base (AES-256-GCM) et chaque action est journalisée.</p>
-    <p class="mute">Ton accès : ${esc(roleLabel())}.</p>
-    <div id="acct"></div></section>${admin?'<section class="panelc"><h3>Comptes autorisés</h3><div id="users"><p class="mute">Chargement…</p></div></section><section class="panelc"><h3>Journal des actions</h3><p class="lead">Les 200 dernières actions : créations, modifications, suppressions, exports.</p><div id="audit"><button class="b sm" type="button" id="loadAudit">Afficher le journal</button></div></section>':''}
+  el.innerHTML=`<h2 class="vt">Données perso</h2><div class="rgpd">
+  <section class="panelc"><h3>Ce que la loi (RGPD) demande</h3><p>Garder le nom et le téléphone de particuliers est autorisé, à trois conditions. L’outil s’occupe du reste : les fiches sont protégées et chaque modification est tracée.</p></section>
+  <section class="panelc"><h3>1. Prévenir la personne</h3><p class="lead">Quand on enregistre quelqu’un, lui dire (oralement, par SMS ou e-mail) que ses coordonnées sont gardées pour lui proposer des biens. Texte prêt à envoyer :</p>
+    <div class="mention" id="mention">${esc(mentionText())}</div><p style="margin-top:10px"><button class="b sm" type="button" id="copyMention">Copier le texte</button></p></section>
+  <section class="panelc"><h3>2. Ne pas garder une fiche plus de ${esc(S.retention)} mois</h3><p class="lead">Délai compté depuis l’entrée de la personne ou son dernier contact. Voici les fiches arrivées au bout, ou qui y arrivent dans les 60 jours : les supprimer, ou les « anonymiser » (on efface le nom et les coordonnées, on garde seulement ce qu’elle cherchait pour les statistiques).</p>
+    <div class="plist">${soon.length?soon.map(x=>`<div class="prow"><div class="grow">${qdot(x.p.qualif)} <button type="button" class="lnk" data-k="${x.k}" data-id="${esc(x.p.id)}">${esc(name(x.p))}</button> <span class="kd" data-k="${x.k}">${KL[x.k]}</span><small>${x.end<T?'Échéance dépassée depuis le ':'Échéance le '}${esc(fmtD(x.end))} · dernier contact à son initiative ou entrée : ${esc(fmtD(retStart(x.p)))}</small></div>${admin&&!ro?`<button class="b sm" type="button" data-anon="${x.k}/${esc(x.p.id)}">Anonymiser</button><button class="b sm danger" type="button" data-purge="${x.k}/${esc(x.p.id)}">Supprimer</button>`:''}</div>`).join(''):'<p class="mute">Aucune fiche n’arrive à échéance.</p>'}</div></section>
+  <section class="panelc"><h3>3. Ne plus appeler ceux qui l’ont demandé</h3><p class="lead">Cocher « Ne plus contacter » sur la fiche : la personne disparaît des relances et des propositions de biens. Liste actuelle :</p>
+    ${stops.length?stops.map(x=>`<div class="prow"><div class="grow"><button type="button" class="lnk" data-k="${x.k}" data-id="${esc(x.p.id)}">${esc(name(x.p))}</button> <span class="kd" data-k="${x.k}">${KL[x.k]}</span></div></div>`).join(''):'<p class="mute">Aucune opposition enregistrée.</p>'}</section>
+  <details class="adv"><summary>Réglages et options avancées</summary><div class="rgpd">
   <section class="panelc"><h3>Paramètres</h3>
     <div class="setg">
       <label>Durée de conservation (mois)<input type="number" min="1" id="s-retention" value="${esc(S.retention)}"${dis}></label>
@@ -423,19 +427,18 @@ function vRgpd(){
     </div>
     <p class="mute" style="margin-top:8px">Repère CNIL pour les prospects : 3 ans à compter de la collecte ou du dernier contact émanant du prospect. Les frais servent à comparer le prix d’un bien en vente au budget « frais inclus » des acheteurs.</p>
     ${admin&&!ro?'<button class="b pri" type="button" id="saveS">Enregistrer les paramètres</button>':'<p class="mute">Réservé aux éditeurs.</p>'}</section>
-  <section class="panelc"><h3>Durées de conservation</h3><p class="lead">Fiches dont la durée de conservation est dépassée ou le sera dans les 60 jours. L’anonymisation garde les critères de recherche pour les statistiques et efface l’identité, les coordonnées et l’historique.</p>
-    <div class="plist">${soon.length?soon.map(x=>`<div class="prow"><div class="grow">${qdot(x.p.qualif)} <button type="button" class="lnk" data-k="${x.k}" data-id="${esc(x.p.id)}">${esc(name(x.p))}</button> <span class="kd" data-k="${x.k}">${KL[x.k]}</span><small>${x.end<T?'Échéance dépassée depuis le ':'Échéance le '}${esc(fmtD(x.end))} · dernier contact à son initiative ou entrée : ${esc(fmtD(retStart(x.p)))}</small></div>${admin&&!ro?`<button class="b sm" type="button" data-anon="${x.k}/${esc(x.p.id)}">Anonymiser</button><button class="b sm danger" type="button" data-purge="${x.k}/${esc(x.p.id)}">Supprimer</button>`:''}</div>`).join(''):'<p class="mute">Aucune fiche n’arrive à échéance.</p>'}</div></section>
-  <section class="panelc"><h3>Oppositions</h3><p class="lead">Personnes ayant demandé à ne plus être contactées : elles sont exclues du matching et des relances.</p>
-    ${stops.length?stops.map(x=>`<div class="prow"><div class="grow"><button type="button" class="lnk" data-k="${x.k}" data-id="${esc(x.p.id)}">${esc(name(x.p))}</button> <span class="kd" data-k="${x.k}">${KL[x.k]}</span></div></div>`).join(''):'<p class="mute">Aucune opposition enregistrée.</p>'}</section>
-  <section class="panelc"><h3>Mention d’information</h3><p class="lead">À communiquer au prospect lors de la collecte (email, SMS ou oral). Modèle à faire valider par votre conseil.</p>
-    <div class="mention" id="mention">${esc(mentionText())}</div><p style="margin-top:10px"><button class="b sm" type="button" id="copyMention">Copier le texte</button></p></section>
+  <section class="panelc"><h3>Accès et droits</h3>
+    <p>Chaque collaborateur se connecte avec son propre compte AD'Hub. <b>Lecteur</b> : consultation seule. <b>Contributeur</b> : consulter, créer et modifier les fiches. <b>Éditeur</b> : en plus, régler les paramètres, anonymiser et purger. Les fiches sont chiffrées en base (AES-256-GCM) et chaque action est journalisée.</p>
+    <p class="mute">Ton accès : ${esc(roleLabel())}.</p>
+    <div id="acct"></div></section>${admin?'<section class="panelc"><h3>Comptes autorisés</h3><div id="users"><p class="mute">Chargement…</p></div></section><section class="panelc"><h3>Journal des actions</h3><p class="lead">Les 200 dernières actions : créations, modifications, suppressions, exports.</p><div id="audit"><button class="b sm" type="button" id="loadAudit">Afficher le journal</button></div></section>':''}
+  <section class="panelc"><h3>Export des données</h3><p class="lead">Pour une sauvegarde ou une future intégration à AD’HUB : JSON complet (schéma v1) ou CSV par table, séparateur point-virgule.</p>
+    <div class="fact"><button class="b sm" type="button" data-exp="json">Tout exporter (JSON)</button><button class="b sm" type="button" data-exp="location">Location (CSV)</button><button class="b sm" type="button" data-exp="vente">Vente (CSV)</button><button class="b sm" type="button" data-exp="biens">Biens (CSV)</button></div></section>
   <section class="panelc"><h3>Bonnes pratiques intégrées</h3><ul>
     <li>Revenus des candidats locataires : à ne renseigner que si c’est nécessaire ; aucune pièce justificative n’est stockée ici.</li>
     <li>Droit d’accès et de portabilité : bouton « Exporter » sur chaque fiche. Droit à l’effacement : « Supprimer » ou « Anonymiser ».</li>
     <li>Opposition : case « Ne plus contacter » ; préférences de contact et consentement renseignés sur la fiche.</li>
     <li>Doublons repérés par téléphone et email pour éviter les fiches multiples d’une même personne.</li></ul></section>
-  <section class="panelc"><h3>Export des données</h3><p class="lead">Pour une sauvegarde ou une future intégration à AD’HUB : JSON complet (schéma v1) ou CSV par table, séparateur point-virgule.</p>
-    <div class="fact"><button class="b sm" type="button" data-exp="json">Tout exporter (JSON)</button><button class="b sm" type="button" data-exp="location">Location (CSV)</button><button class="b sm" type="button" data-exp="vente">Vente (CSV)</button><button class="b sm" type="button" data-exp="biens">Biens (CSV)</button></div></section>
+  </div></details>
   </div>`;
   acctForm();if(admin)loadUsers();
 }
