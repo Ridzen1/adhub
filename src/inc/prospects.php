@@ -105,3 +105,131 @@ function prospects_cle(): string
     }
     return $cle = $raw;
 }
+
+/*
+ * Biens du site duvivier-access.fr (base duar1619_immo, même compte o2switch),
+ * lus en direct et en lecture seule pour le rapprochement avec les prospects.
+ * Accès : l'utilisateur MySQL d'ADHUB doit avoir le droit SELECT sur cette base
+ * (cPanel > Bases de données MySQL > Ajouter un utilisateur à une base > SELECT).
+ * Nom de la base réglable dans config.local.php : 'immo_db_name'.
+ */
+function prospects_immo_pdo(): ?PDO
+{
+    $nom = config_locale()['immo_db_name'] ?? getenv('IMMO_DB_NAME') ?: (est_en_production() ? 'duar1619_immo' : null);
+    if (!$nom) {
+        return null;
+    }
+    $c = get_db_config();
+    return new PDO("mysql:host={$c['host']};dbname={$nom};charset=utf8mb4", $c['user'], $c['pass'], [
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES   => false,
+        PDO::ATTR_TIMEOUT            => 5,
+    ]);
+}
+
+/** Type de bien duvivier-access -> type du CRM. */
+function prospects_type_vente(?string $t): ?string
+{
+    $t = trim((string) $t);
+    return [
+        'Maison' => 'Maison', 'Appartement' => 'Appartement', 'Studio' => 'Appartement', 'Immeuble' => 'Immeuble',
+        'Bureau' => 'Bureau', 'Local commercial' => 'Commerce / local', 'Terrain' => 'Terrain',
+        'Parking / Garage' => 'Parking / garage',
+    ][$t] ?? ($t !== '' && $t !== 'Autre' ? $t : null);
+}
+function prospects_type_location(?string $t, $pieces): ?string
+{
+    $n = mb_strtolower((string) $t);
+    if (str_contains($n, 'maison')) return 'Maison';
+    if (str_contains($n, 'parking') || str_contains($n, 'garage')) return 'Parking / garage';
+    if (str_contains($n, 'bureau')) return 'Bureau';
+    if (str_contains($n, 'local') || str_contains($n, 'commerce')) return 'Local professionnel';
+    if (str_contains($n, 'coloc')) return 'Colocation';
+    if (str_contains($n, 'studio')) return 'Studio';
+    $p = (int) $pieces;
+    if ($p >= 5) return 'T5 et +';
+    if ($p >= 1) return 'T' . $p;
+    return $t !== null && trim($t) !== '' ? trim($t) : null;
+}
+function prospects_nombre($v): ?float
+{
+    return $v === null || $v === '' ? null : (float) $v;
+}
+
+/**
+ * Biens de duvivier-access au format du CRM.
+ * Retourne ['biens' => [...], 'erreur' => null|message]. Ne lève jamais d'exception.
+ */
+function prospects_biens_externes(): array
+{
+    try {
+        $pdo = prospects_immo_pdo();
+        if ($pdo === null) {
+            return ['biens' => [], 'erreur' => null];
+        }
+        $out = [];
+        $base = 'https://duvivier-access.fr/';
+
+        // Ventes : lots rattachés à un immeuble (adresse, ville)
+        $lots = $pdo->query('SELECT l.*, b.adresse AS b_adresse, b.ville AS b_ville, b.code_postal AS b_cp
+                             FROM lots l LEFT JOIN batiments b ON b.id = l.batiment_id')->fetchAll();
+        foreach ($lots as $l) {
+            $statut = (string) ($l['statut'] ?? 'Disponible');
+            $publiee = !array_key_exists('publiee', $l) || (int) $l['publiee'] === 1;
+            $out[] = [
+                'id'          => 'dv-v' . (int) $l['id'],
+                'ext'         => 'duvivier',
+                'extUrl'      => $base . 'fiche.html?id=' . (int) $l['batiment_id'] . '&lot=' . (int) $l['id'],
+                'op'          => 'Vente',
+                'ref'         => trim(($l['nom_lot'] ?? 'Lot') . ' – ' . ($l['b_adresse'] ?? '')),
+                'type'        => prospects_type_vente($l['type_bien'] ?? null),
+                'secteur'     => $l['b_ville'] ?? null,
+                'adresse'     => trim(($l['b_adresse'] ?? '') . ' ' . ($l['b_cp'] ?? '') . ' ' . ($l['b_ville'] ?? '')),
+                'surface'     => prospects_nombre($l['surface'] ?? null),
+                'chambres'    => prospects_nombre($l['chambres'] ?? null),
+                'prix'        => prospects_nombre($l['prix_net_vendeur'] ?? null),
+                'occupation'  => !empty($l['loue']) ? 'Loué' : 'Libre',
+                'statutB'     => match ($statut) {
+                    'Disponible'     => $publiee ? 'Disponible' : 'Retiré',
+                    'Sous compromis' => 'Sous option / offre',
+                    'Vendu'          => 'Loué / vendu',
+                    default          => 'Retiré',
+                },
+                'diffusion'   => $publiee ? 'Diffusé sur les portails' : 'Réseau uniquement (avant diffusion)',
+                'notes'       => 'Prix net vendeur. Statut sur duvivier-access : ' . $statut . '.',
+            ];
+        }
+
+        // Locations : annonces
+        $locs = $pdo->query('SELECT * FROM locations')->fetchAll();
+        foreach ($locs as $l) {
+            $cc = (prospects_nombre($l['loyer_hc'] ?? null) ?? 0) + (prospects_nombre($l['charges'] ?? null) ?? 0);
+            $out[] = [
+                'id'        => 'dv-l' . (int) $l['id'],
+                'ext'       => 'duvivier',
+                'extUrl'    => $base . 'location.html?id=' . (int) $l['id'],
+                'op'        => 'Location',
+                'ref'       => (string) ($l['titre'] ?? 'Location'),
+                'type'      => prospects_type_location($l['type_bien'] ?? null, $l['pieces'] ?? null),
+                'secteur'   => $l['ville'] ?? null,
+                'adresse'   => trim(($l['adresse'] ?? '') . ' ' . ($l['code_postal'] ?? '') . ' ' . ($l['ville'] ?? '')),
+                'surface'   => prospects_nombre($l['surface'] ?? null),
+                'chambres'  => prospects_nombre($l['chambres'] ?? null),
+                'prix'      => $cc > 0 ? $cc : null,
+                'meuble'    => !empty($l['meuble']) ? 'Meublé' : 'Non meublé',
+                'dispo'     => $l['disponible_le'] ?? null,
+                'statutB'   => (int) ($l['publiee'] ?? 1) === 1 ? 'Disponible' : 'Retiré',
+                'diffusion' => 'Diffusé sur les portails',
+                'notes'     => trim(($l['quartier'] ? 'Quartier : ' . $l['quartier'] . '. ' : '') . 'Loyer charges comprises.'),
+            ];
+        }
+        return ['biens' => $out, 'erreur' => null];
+    } catch (Throwable $e) {
+        error_log('[crm-prospects] biens duvivier-access : ' . $e->getMessage());
+        $msg = str_contains($e->getMessage(), 'denied')
+            ? 'Biens de duvivier-access non lus : l’accès à la base n’est pas encore autorisé (droit SELECT à donner dans cPanel).'
+            : 'Biens de duvivier-access momentanément indisponibles.';
+        return ['biens' => [], 'erreur' => $msg];
+    }
+}
