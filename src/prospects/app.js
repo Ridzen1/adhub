@@ -133,7 +133,7 @@ let DUP=new Map(),PROP=new Map();
 const isActive=(k,p)=>!p.anon&&!CLOSED_ST.includes(p.statut);
 const name=p=>p.anon?'Fiche anonymisée':[p.prenom,(p.nom||'').toUpperCase()].filter(Boolean).join(' ')||'Sans nom';
 const qdot=q=>`<span class="qd" style="--q:${QR[q]?QR[q].c:'transparent'}" title="${esc(q||'Délai non renseigné')}"></span>`;
-const bienActive=b=>!b.statutB||b.statutB==='Disponible'||b.statutB==='Sous option / offre';
+const bienActive=b=>!b.statutB||b.statutB==='Disponible';
 const bienLabel=b=>b?[b.ref||b.type||'Bien',b.secteur,b.op==='Location'?(eur(b.prix)&&eur(b.prix)+'/mois'):keur(b.prix)].filter(Boolean).join(' · '):'';
 const retStart=p=>maxD(p.entree,p.contactEntrant)||p.maj||today();
 const retEnd=p=>addMonths(retStart(p),num(S.retention)||36);

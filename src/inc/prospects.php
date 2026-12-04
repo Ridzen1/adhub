@@ -192,7 +192,7 @@ function prospects_biens_externes(): array
                 'occupation'  => !empty($l['loue']) ? 'Loué' : 'Libre',
                 'statutB'     => match ($statut) {
                     'Disponible'     => $publiee ? 'Disponible' : 'Retiré',
-                    'Sous compromis' => 'Sous option / offre',
+                    'Sous compromis' => 'Sous option / offre', // non proposé (bienActive),
                     'Vendu'          => 'Loué / vendu',
                     default          => 'Retiré',
                 },
