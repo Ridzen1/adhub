@@ -203,7 +203,13 @@ function prospects_biens_externes(): array
 
         // Locations : annonces
         $locs = $pdo->query('SELECT * FROM locations')->fetchAll();
+        $auj = (new DateTime('now', new DateTimeZone('Europe/Paris')))->format('Y-m-d');
         foreach ($locs as $l) {
+            // Même règle que duvivier-access (loc_format) : une date de disponibilité prime
+            // (passée = disponible, à venir = bientôt) ; sinon « Loué… » dans disponibilite = louée.
+            $date = $l['disponible_le'] ?? null;
+            $louee = !$date && preg_match('/^\s*lou(é|e)e?\b/iu', (string) ($l['disponibilite'] ?? ''));
+            $publiee = (int) ($l['publiee'] ?? 1) === 1;
             $cc = (prospects_nombre($l['loyer_hc'] ?? null) ?? 0) + (prospects_nombre($l['charges'] ?? null) ?? 0);
             $out[] = [
                 'id'        => 'dv-l' . (int) $l['id'],
@@ -219,9 +225,11 @@ function prospects_biens_externes(): array
                 'prix'      => $cc > 0 ? $cc : null,
                 'meuble'    => !empty($l['meuble']) ? 'Meublé' : 'Non meublé',
                 'dispo'     => $l['disponible_le'] ?? null,
-                'statutB'   => (int) ($l['publiee'] ?? 1) === 1 ? 'Disponible' : 'Retiré',
+                'statutB'   => $louee ? 'Loué / vendu' : ($publiee ? 'Disponible' : 'Retiré'),
                 'diffusion' => 'Diffusé sur les portails',
-                'notes'     => trim(($l['quartier'] ? 'Quartier : ' . $l['quartier'] . '. ' : '') . 'Loyer charges comprises.'),
+                'notes'     => trim(($l['quartier'] ? 'Quartier : ' . $l['quartier'] . '. ' : '') . 'Loyer charges comprises.'
+                               . ($date && $date > $auj ? ' Libre à partir du ' . date('d/m/Y', strtotime($date)) . '.' : '')
+                               . (!empty($l['disponibilite']) ? ' Disponibilité sur duvivier-access : ' . $l['disponibilite'] . '.' : '')),
             ];
         }
         return ['biens' => $out, 'erreur' => null];
