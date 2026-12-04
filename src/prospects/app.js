@@ -52,7 +52,7 @@ const O={
   banque:['Aucune démarche','Simulation','Accord de principe','Offre de prêt'],
   cond:['Non','Oui'],
   objectif:['Résidence principale','Résidence secondaire','Investissement locatif','Achat-revente','Local professionnel','Autre'],
-  travaux:['Aucun','Rafraîchissement','Rénovation','Gros travaux'],
+  travaux:['Aucun travaux','Petits travaux','Gros œuvre'],
   occupation:['Libre','Loué','Indifférent'],
   st:['En recherche','Bien proposé','Visite programmée','Visite effectuée','Dossier ou offre en cours','Projet concrétisé avec nous','Projet concrétisé ailleurs','Recherche abandonnée'],
   crit:['Parking','Garage','Terrasse','Balcon','Jardin','Ascenseur','Cave','Proximité gare','Proximité commerces','Proximité écoles','Plain-pied','Rez-de-chaussée','Dernier étage','Lumineux','Calme','Vue dégagée','Animaux acceptés','Accès PMR','Fibre','Piscine','Chauffage individuel','Double vitrage'],
@@ -69,7 +69,7 @@ const CLOSED={location:CLOSED_ST,vente:CLOSED_ST};
 const NOGENT=['Nogent-sur-Seine','Romilly-sur-Seine','Pont-sur-Seine','Marnay-sur-Seine','Saint-Aubin','Fontaine-Mâcon','La Motte-Tilly','Le Mériot','Courceroy','Ferreux-Quincey','Fontenay-de-Bossery','Bouy-sur-Orvin','Soligny-les-Étangs','Traînel','Villenauxe-la-Grande'];
 const DEF_S={retention:36,frais:8,societe:'',contactRGPD:'',secteurs:['Troyes centre','Sainte-Savine','Saint-André-les-Vergers','La Chapelle-Saint-Luc','Saint-Julien-les-Villas','Pont-Sainte-Marie','Rosières-près-Troyes','Bréviandes','Saint-Parres-aux-Tertres','Lavau',...NOGENT]};
 
-const ESS=(k)=>['L’essentiel',[['prenom','Prénom'],['nom','Nom'],['tel','Téléphone','tel'],['budget',k==='location'?'Budget mensuel max, charges comprises (€)':'Budget max d’acquisition, frais inclus (€)','number'],['secteurs','Secteurs recherchés','tags','secteurs'],['types','Types de bien recherchés','multi',k==='location'?O.typesL:O.typesV],['qualif',k==='location'?'Quand souhaite-t-il louer ?':'Quand souhaite-t-il acheter ?','qual'],['statut','Où en sommes-nous avec ce prospect ?','select',O.st]]];
+const ESS=(k)=>['L’essentiel',[['prenom','Prénom'],['nom','Nom'],['tel','Téléphone','tel'],['budget',k==='location'?'Budget mensuel max, charges comprises (€)':'Budget max d’acquisition, frais inclus (€)','number'],['secteurs','Secteurs recherchés','tags','secteurs'],['types','Types de bien recherchés','multi',k==='location'?O.typesL:O.typesV],['qualif',k==='location'?'Quand souhaite-t-il louer ?':'Quand souhaite-t-il acheter ?','qual'],...(k==='vente'?[['surfMin','Surface min (m²)','number'],['objectif','Pour y habiter ou pour investir ?','select',O.objectif],['travaux','Travaux acceptés','select',O.travaux],['banque','Démarches auprès des banques','select',O.banque]]:[]),['statut','Où en sommes-nous avec ce prospect ?','select',O.st]]];
 const CONTACT=['Coordonnées et origine',[['email','Email','email'],['entree','Entrée dans la base','date'],['origine','Origine du contact','select',O.origine]]];
 const CRIT=['Critères',[['souhaits','Critères souhaités','tags','crit','Préférences : améliorent le score'],['imperatifs','Critères impératifs et non négociables','tags','crit','Un bien qui ne les a pas est écarté']]];
 const SUIVI=['Suivi',[['dernier','Date du dernier échange','date'],['relance','Prochaine relance','date'],['commentaires','Commentaires et observations','area']]];
@@ -80,8 +80,8 @@ const SPEC={
     ['Dossier locatif',[['garantie','Garant ou Visale','select',O.garantie],['dossier','État du dossier locatif','select',O.dossier],['revenus','Revenus mensuels déclarés (€)','number',null,'Seulement si nécessaire. Aucune pièce justificative dans cet outil.']]],
     CRIT,SUIVI,AUTH],
   vente:[ESS('vente'),CONTACT,
-    ['Financement',[['apport','Apport personnel déclaré (€)','number'],['fin','Financement','select',O.fin],['banque','Démarches bancaires','select',O.banque],['cond','Achat conditionné à une vente','select',O.cond],['objectif','Objectif de l’achat','select',O.objectif],['nbAcq','Acquisitions envisagées','number']]],
-    ['Projet en détail',[['secteursAlt','Autres secteurs acceptés','tags','secteurs'],['surfMin','Surface min (m²)','number'],['chambresMin','Chambres min','number'],['travaux','Travaux acceptés','select',O.travaux],['occupation','Bien libre ou loué','select',O.occupation],['rendement','Rendement brut min (%)','number',null,'Pour les investisseurs']]],
+    ['Financement',[['apport','Apport personnel déclaré (€)','number'],['fin','Financement','select',O.fin],['cond','Achat conditionné à une vente','select',O.cond],['nbAcq','Acquisitions envisagées','number']]],
+    ['Projet en détail',[['secteursAlt','Autres secteurs acceptés','tags','secteurs'],['chambresMin','Chambres min','number'],['occupation','Bien libre ou loué','select',O.occupation],['rendement','Rendement brut min (%)','number',null,'Pour les investisseurs']]],
     CRIT,SUIVI,AUTH]};
 const okAny=p=>!!(p.okTel||p.okSms||p.okMail);
 const okChan=p=>[p.okTel&&'téléphone',p.okSms&&'SMS',p.okMail&&'e-mail'].filter(Boolean);
@@ -91,6 +91,7 @@ function normP(p){
   if(OLDQ[p.qualif])p.qualif=OLDQ[p.qualif];
   if(!p.qualif&&URG2Q[p.urgence])p.qualif=URG2Q[p.urgence];
   if(OLDST[p.statut])p.statut=OLDST[p.statut];
+  if(OLDTRAV[p.travaux])p.travaux=OLDTRAV[p.travaux];
   if(p.consent==='Accordé'&&p.okTel===undefined&&p.okSms===undefined&&p.okMail===undefined){const pr=arr(p.prefs);p.okTel=pr.includes('Téléphone');p.okSms=pr.includes('SMS')||pr.includes('WhatsApp');p.okMail=pr.includes('Email')}
   return p;
 }
@@ -153,6 +154,8 @@ const getP=(k,id)=>D[k].find(x=>x.id===id);
 
 /* ---------- matching ---------- */
 const TRANK={Studio:1,T1:1,T2:2,T3:3,T4:4,'T5 et +':5};
+const TRAV_LVL={'Aucun travaux':0,'Petits travaux':1,'Gros œuvre':3};
+const OLDTRAV={'Aucun':'Aucun travaux','Rafraîchissement':'Petits travaux','Rénovation':'Gros œuvre','Gros travaux':'Gros œuvre'};
 const ETAT_LVL={'Neuf':0,'Très bon état':0,'Bon état':0,'À rafraîchir':1,'À rénover':2,'Gros travaux':3};
 const LVL=['Écarté','À étudier','Compatible','Très compatible'];
 function evalMatch(b,p,k){
@@ -191,7 +194,7 @@ function evalMatch(b,p,k){
     if(p.duree&&p.duree!=='Indifférent'){if(!b.duree)add('Bail','miss',true,5,'type de bail non précisé');else add('Bail',b.duree===p.duree?'ok':'ko',true,5,b.duree)}
     if(p.emmenagement){if(!b.dispo)add('Disponibilité','miss',false,5,'date de disponibilité non renseignée');else add('Disponibilité',b.dispo<=addDays(p.emmenagement,15)?'ok':b.dispo<=addDays(p.emmenagement,45)?'part':'ko',false,5,'libre le '+fmtD(b.dispo)+', souhaité le '+fmtD(p.emmenagement))}
   }else{
-    if(p.travaux){if(!b.etat)add('Travaux','miss',true,8,'état du bien non renseigné');else add('Travaux',(ETAT_LVL[b.etat]??0)<=O.travaux.indexOf(p.travaux)?'ok':'ko',true,8,b.etat+' (accepte : '+p.travaux.toLowerCase()+')')}
+    if(p.travaux){if(!b.etat)add('Travaux','miss',true,8,'état du bien non renseigné');else add('Travaux',(ETAT_LVL[b.etat]??0)<=(TRAV_LVL[p.travaux]??3)?'ok':'ko',true,8,b.etat+' (accepte : '+p.travaux.toLowerCase()+')')}
     if(p.occupation==='Libre'||p.occupation==='Loué'){if(!b.occupation)add('Occupation','miss',true,5,'bien libre ou loué : non précisé');else add('Occupation',b.occupation===p.occupation?'ok':'ko',true,5,b.occupation)}
     if(num(p.rendement)){
       if(!num(b.loyerActuel)||!num(b.prix))add('Rendement','miss',true,8,'loyer du bien non renseigné, rendement non calculable');
