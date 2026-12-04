@@ -93,7 +93,7 @@ input[type=checkbox],input[type=radio]{width:auto;min-height:0}
     <a href="#vente" data-v="vente">Vente <span class="ct" id="c-vente"></span></a>
     <a href="#biens" data-v="biens">Biens et matching <span class="ct" id="c-biens"></span></a>
     <a href="#relances" data-v="relances">Relances <span class="ct alert" id="c-relances"></span></a>
-    <a href="#rgpd" data-v="rgpd">RGPD</a>
+    <a href="#rgpd" data-v="rgpd">Données perso</a>
     <a href="#guide" data-v="guide">Guide</a>
   </div></nav>
 </header>
@@ -242,6 +242,7 @@ table.pt{width:100%;border-collapse:collapse;font-size:15px}
 </style>
 <section id="v-rgpd" class="view" hidden></section>
 <style>
+.adv{margin-top:4px}.adv>summary{cursor:pointer;font-weight:700;padding:12px 0;color:var(--goldInk)}.adv>.rgpd{margin-top:6px}
 .guide p,.guide li{font-size:15px}.guide ul,.guide ol{padding-left:22px;margin:8px 0}.guide li{margin:4px 0}.guide .pt tbody tr{cursor:default}.guide .pt tbody tr:hover{background:none}.guide h3{margin-top:0}
 </style>
 <section id="v-guide" class="view" hidden>
@@ -282,11 +283,11 @@ table.pt{width:100%;border-collapse:collapse;font-size:15px}
 <section class="panelc"><h3>Tableau de bord</h3>
 <p>C'est la page d'accueil du CRM : elle dit en un coup d'œil où en est le portefeuille et ce qu'il faut faire aujourd'hui.</p>
 <ul>
-<li><strong>Prospects actifs :</strong> fiches location et vente en cours (hors « Inactif », hors dossiers conclus ou abandonnés).</li>
-<li><strong>Prospects chauds :</strong> ceux qui ont un projet immédiat.</li>
+<li><strong>Prospects en cours :</strong> tous ceux qui cherchent encore (location et vente).</li>
+<li><strong>Prêts tout de suite :</strong> parmi eux, les « chauds », qui ont un projet immédiat.</li>
 <li><strong>Relances à faire :</strong> relances prévues aujourd'hui ou déjà passées. La tuile devient rouge s'il y en a.</li>
 <li><strong>Biens en portefeuille :</strong> biens disponibles ou sous option, dont ceux réservés au réseau (pas encore sur les portails).</li>
-<li><strong>Fiches à purger (RGPD) :</strong> fiches dont la durée de conservation est dépassée (voir la partie RGPD).</li>
+<li><strong>Fiches trop anciennes :</strong> fiches sans contact depuis plus de 3 ans, à supprimer (voir la partie Données perso).</li>
 </ul>
 <p>En dessous : la répartition des prospects par qualification, les relances les plus anciennes (cliquer une ligne ouvre la fiche), les budgets recherchés, les secteurs et types de bien les plus demandés, et l'origine des contacts (Leboncoin, SeLoger, recommandation…).</p></section>
 <section class="panelc"><h3>Fiches prospects (Location et Vente)</h3>
@@ -298,7 +299,7 @@ table.pt{width:100%;border-collapse:collapse;font-size:15px}
 <li><strong>Dossier locatif</strong> (location) : garant ou Visale, état du dossier. Aucune pièce justificative n'est stockée ici.</li>
 <li><strong>Critères :</strong> souhaités (améliorent le score) et impératifs (un bien qui ne les a pas est écarté).</li>
 <li><strong>Qualification et suivi :</strong> qualification, statut, dernier échange, prochaine relance, commentaires.</li>
-<li><strong>Contact et RGPD :</strong> préférences de contact, consentement, « Ne plus contacter ».</li>
+<li><strong>Contact et données perso :</strong> préférences de contact, consentement, « Ne plus contacter ».</li>
 </ol>
 <div class="scroll"><table class="pt">
 <thead>
@@ -330,6 +331,7 @@ table.pt{width:100%;border-collapse:collapse;font-size:15px}
 </tr>
 </tbody>
 </table></div>
+<p>Dans la liste, la durée du projet s'affiche sous chaque qualification.</p>
 <p><strong>Retrouver une fiche :</strong> la barre de recherche cherche dans toute la fiche, historique compris. Les pastilles de couleur filtrent par qualification. Le bouton Filtres permet de trier par statut, type, secteur, budget, origine, urgence, état du dossier ou date de relance, et d'ajouter un critère sur n'importe quelle information de la fiche. Les fiches inactives sont masquées par défaut.</p>
 <p><strong>Doublons :</strong> si le même téléphone ou le même e-mail existe déjà (y compris dans l'autre onglet), la fiche affiche « Doublon ? ». Le filtre « Doublons potentiels » les liste tous.</p>
 <p><strong>Travail à plusieurs :</strong> les données se mettent à jour toutes les 30 secondes. Si un collègue a modifié la même fiche entre-temps, l'outil le signale et recharge la fiche au lieu d'écraser son travail.</p></section>
@@ -379,17 +381,14 @@ table.pt{width:100%;border-collapse:collapse;font-size:15px}
 <p><strong>À égalité de compatibilité,</strong> l'outil met en haut les prospects les plus chauds et les plus prêts (dossier locatif complet, garant, offre de prêt, achat comptant).</p>
 <p><strong>Appeler :</strong> « Copier la liste d'appels » copie nom, téléphone, qualification et score de chaque prospect, à coller où l'on veut. Après l'appel, « Marquer comme proposé » note le bien dans l'historique du prospect, pour ne pas le reproposer.</p>
 <p>Dans l'autre sens, l'onglet <strong>Biens compatibles</strong> d'une fiche prospect liste les biens qui lui correspondent, et la colonne « Biens » de la liste en donne le nombre.</p></section>
-<section class="panelc"><h3>RGPD et paramètres</h3>
-<p>L'onglet <strong>RGPD</strong> regroupe les obligations liées aux données personnelles et les réglages de l'outil.</p>
-<ul>
-<li><strong>Paramètres</strong> (éditeurs) : durée de conservation (36 mois par défaut), frais d'acquisition estimés (8 %), société responsable du traitement, contact RGPD, liste des secteurs proposés à la saisie.</li>
-<li><strong>Durées de conservation :</strong> liste les fiches dont la durée est dépassée ou le sera dans les 60 jours. Elle se compte depuis l'entrée dans la base ou le dernier contact à l'initiative du prospect. On peut alors supprimer la fiche, ou l'<strong>anonymiser</strong> : l'identité et les coordonnées sont effacées, les critères de recherche restent pour les statistiques.</li>
-<li><strong>Oppositions :</strong> personnes qui ont demandé à ne plus être contactées. Elles sont exclues du matching et des relances.</li>
-<li><strong>Mention d'information :</strong> texte à communiquer au prospect lors de la collecte (e-mail, SMS ou oral), avec un bouton pour le copier. Modèle à faire valider par votre conseil.</li>
-<li><strong>Droits des personnes :</strong> « Exporter » sur une fiche donne ses données à la personne qui les demande. « Supprimer » ou « Anonymiser » répondent à une demande d'effacement.</li>
-<li><strong>Export des données :</strong> tout en JSON (sauvegarde complète) ou chaque table en CSV, lisible dans Excel.</li>
-<li><strong>Journal des actions</strong> (éditeurs) : les 200 dernières actions, avec qui, quand et quoi (création, modification, suppression, export, paramètres).</li>
-</ul></section>
+<section class="panelc"><h3>Données perso (RGPD)</h3>
+<p>Oui, une base minimale est obligatoire dès qu'on garde le nom et le téléphone de particuliers. L'onglet <strong>Données perso</strong> montre les trois choses que la loi demande :</p>
+<ol>
+<li><strong>Prévenir la personne</strong> que ses coordonnées sont gardées pour lui proposer des biens. Un texte prêt à envoyer (SMS ou e-mail) se copie en un clic.</li>
+<li><strong>Ne pas garder une fiche plus de 3 ans</strong> après le dernier contact. L'outil liste les fiches arrivées au bout : les supprimer, ou les « anonymiser » (on efface le nom et les coordonnées, on garde seulement ce que la personne cherchait, pour les statistiques).</li>
+<li><strong>Ne plus appeler ceux qui l'ont demandé</strong> : cocher « Ne plus contacter » sur la fiche. La personne disparaît des relances et des propositions de biens.</li>
+</ol>
+<p>Le reste est replié sous « Réglages et options avancées » : durée de conservation, frais d'acquisition (8 %), secteurs proposés à la saisie, comptes autorisés, journal des actions, export des données (JSON ou CSV pour Excel). Sur une fiche, « Exporter » donne ses données à la personne qui les demande.</p></section>
 <section class="panelc"><h3>Sécurité des données</h3>
 <p>Les fiches sont enregistrées chiffrées dans la base : même quelqu'un qui récupérerait la base ne pourrait pas lire les noms, téléphones ou commentaires. La clé qui permet de les relire est gardée à part sur le serveur et sauvegardée par l'administrateur. Elle ne doit jamais être collée dans une discussion ou un e-mail.</p></section>
 <section class="panelc"><h3>Routine conseillée</h3>
@@ -399,9 +398,9 @@ table.pt{width:100%;border-collapse:collapse;font-size:15px}
 <li>Après chaque appel, noter l'échange dans l'historique et fixer la prochaine relance.</li>
 <li>Mettre à jour la qualification si le projet a avancé ou s'est refroidi.</li>
 </ol>
-<p><strong>Quand un nouveau contact arrive :</strong> créer sa fiche tout de suite, avec au moins le téléphone, le budget, les secteurs, les types de bien et la qualification. Lui transmettre la mention d'information (onglet RGPD).</p>
+<p><strong>Quand un nouveau contact arrive :</strong> créer sa fiche tout de suite, avec au moins le téléphone, le budget, les secteurs, les types de bien et la qualification. Lui envoyer le texte d'information (onglet Données perso).</p>
 <p><strong>Quand un bien entre en portefeuille :</strong> le saisir dans Biens et matching, appeler les prospects « Très compatible » en commençant par les chauds, puis « Marquer comme proposé ».</p>
-<p><strong>Une fois par mois :</strong> onglet RGPD, traiter les fiches dont la durée de conservation arrive à échéance, et faire un export JSON de sauvegarde.</p></section>
+<p><strong>Une fois par mois :</strong> onglet Données perso, traiter les fiches dont la durée de conservation arrive à échéance, et faire un export JSON de sauvegarde.</p></section>
 </div></section>
 </main>
 
