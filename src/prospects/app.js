@@ -723,6 +723,7 @@ function render(){
   if(view==='list'){$('#v-list').hidden=false;vList()}
   else if(view==='biens'){$('#v-biens').hidden=false;vBiens()}
   else if(view==='relances'){$('#v-relances').hidden=false;vRelances()}
+  else if(view==='guide'){$('#v-guide').hidden=false}
   else if(view==='rgpd'){$('#v-rgpd').hidden=false;if(!$('#v-rgpd').contains(document.activeElement))vRgpd()}
   else{$('#v-tableau').hidden=false;vTableau()}
 }
@@ -734,7 +735,7 @@ function refresh(){
 function route(){
   const h=location.hash.slice(1);
   if(h==='location'||h==='vente'){view='list';if(kind!==h){kind=h;$('#fpanel').hidden=true;$('#fbtn').setAttribute('aria-expanded','false')}}
-  else view=['biens','relances','rgpd','tableau'].includes(h)?h:'tableau';
+  else view=['biens','relances','rgpd','guide','tableau'].includes(h)?h:'tableau';
   const cv=view==='list'?kind:view;
   for(const a of $$('.tabs a')){if(a.dataset.v===cv)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
   if(view==='list'&&!$('#fpanel').hidden)vListPanel();
