@@ -24,6 +24,7 @@ const arr=v=>Array.isArray(v)?v:has(v)?[v]:[];
 const maxD=(...a)=>a.filter(Boolean).sort().pop()||null;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const inList=(v,list)=>{const n=norm(v);return !!n&&arr(list).some(x=>norm(x)===n)};
+const secIn=(v,list)=>{const n=norm(v);return !!n&&arr(list).some(x=>{const m=norm(x);return m===n||m.startsWith(n+' ')||n.startsWith(m+' ')})};
 const median=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
 const plural=(n,s,p)=>n+' '+(n>1?(p||s+'s'):s);
 
@@ -122,7 +123,7 @@ const D={location:[],vente:[],biens:[]};
 const ready={location:false,vente:false,biens:false};
 const fresh={location:false,vente:false,biens:false};
 let S=Object.assign({},DEF_S);
-let me=null,ME=null,CSRF='',REV=0,USERS={},mode='wait',ro=false,admin=false,view='tableau',kind='location',cur=null,busy=false,pollT=0;
+let EXT_ERR='',me=null,ME=null,CSRF='',REV=0,USERS={},mode='wait',ro=false,admin=false,view='tableau',kind='location',cur=null,busy=false,pollT=0;
 const newF=()=>({q:'',qual:[],statut:'',type:'',secteur:'',bmin:'',bmax:'',origine:'',ready:'',relance:'',stop:'hide',dup:false,extra:[],sort:'prio'});
 const F={location:newF(),vente:newF()};
 const FB={q:'',op:'',st:'actifs'};
@@ -166,8 +167,8 @@ function evalMatch(b,p,k){
   const sp=arr(p.secteurs),sa=arr(p.secteursAlt);
   if(!b.secteur)add('Secteur','miss',true,25,'secteur du bien non renseigné');
   else if(!sp.length&&!sa.length)add('Secteur','miss',true,25,'secteurs du prospect non renseignés');
-  else if(inList(b.secteur,sp))add('Secteur','ok',true,25,b.secteur);
-  else if(inList(b.secteur,sa))add('Secteur','part',true,25,b.secteur+' (secteur accepté)',.6);
+  else if(secIn(b.secteur,sp))add('Secteur','ok',true,25,b.secteur);
+  else if(secIn(b.secteur,sa))add('Secteur','part',true,25,b.secteur+' (secteur accepté)',.6);
   else add('Secteur','ko',true,25,b.secteur+' hors de ses secteurs');
   const ty=arr(p.types);
   if(!b.type)add('Type','miss',true,20,'type du bien non renseigné');
@@ -395,7 +396,7 @@ function vBiens(){
   el.innerHTML=a.map(b=>{
     const r=bienActive(b)&&b.op?matchBien(b):null,hot=r?r.list.filter(x=>x.p.qualif==='Urgent').length:0,top=r?r.list.filter(x=>x.m.lvl===3).length:0;
     return `<div class="bc${bienActive(b)?'':' off'}" role="button" tabindex="0" data-b="${esc(b.id)}">
-      <div class="bch"><span class="op" data-op="${esc(b.op)}">${esc(b.op||'—')}</span>${String(b.diffusion||'').startsWith('Réseau')?'<span class="tg gold">Réseau uniquement</span>':''}${b.exemple?'<span class="tg ex">Exemple</span>':''}<span class="stt">${esc(b.statutB||'')}</span></div>
+      <div class="bch"><span class="op" data-op="${esc(b.op)}">${esc(b.op||'—')}</span>${String(b.diffusion||'').startsWith('Réseau')?'<span class="tg gold">Réseau uniquement</span>':''}${b.exemple?'<span class="tg ex">Exemple</span>':''}${b.ext?'<span class="tg">duvivier-access</span>':''}<span class="stt">${esc(b.statutB||'')}</span></div>
       <h3>${esc(b.ref||b.type||'Bien sans intitulé')}</h3>
       <p class="px">${esc(b.op==='Location'?(eur(b.prix)?eur(b.prix)+' CC/mois':''):eur(b.prix))}</p>
       <p class="hd">${esc([b.type,num(b.surface)?b.surface+' m²':'',has(b.chambres)?plural(num(b.chambres),'chambre'):''].filter(Boolean).join(' · '))}</p>
@@ -580,12 +581,13 @@ function openBien(id){
   const b=id?D.biens.find(x=>x.id===id):null;if(id&&!b)return;
   cur={type:'b',id,seg:b?'match':'form',del:false};
   const v=b||{op:'Location',statutB:'Disponible',diffusion:O.diffusion[0],dispo:today()};
-  const foot=ro?'<span class="sp"></span><button class="b" type="button" data-close>Fermer</button>'
+  const ext=!!(b&&b.ext);
+  const foot=ro||ext?`${ext&&b.extUrl?`<a class="b ghost" href="${esc(b.extUrl)}" target="_blank" rel="noopener">Voir sur duvivier-access.fr</a>`:''}<span class="sp"></span><button class="b" type="button" data-close>Fermer</button>`
     :`${b?'<button class="b ghost danger" type="button" id="delB">Supprimer</button>':''}<span class="sp"></span><button class="b ghost cancel" type="button" data-close>Annuler</button><button class="b pri" type="button" id="saveB">Enregistrer le bien</button>`;
-  openSheet({kick:b?'Bien en portefeuille':'Nouveau bien',title:b?(b.ref||b.type||'Bien'):'Nouveau bien',two:true,foot,
+  openSheet({kick:ext?'Bien de duvivier-access.fr · à modifier sur le site':b?'Bien en portefeuille':'Nouveau bien',title:b?(b.ref||b.type||'Bien'):'Nouveau bien',two:true,foot,
     segs:[['form','Fiche du bien'],['match','Prospects compatibles']],
     body:`<div class="panes"><div class="pane" data-pane="form"><p class="err" id="ferr" hidden></p><form id="bform" novalidate>${formHTML(bienSpec(v.op),v)}</form></div><div class="pane mres" data-pane="match" id="mres"></div></div>`});
-  if(ro)for(const el of $$('#bform input,#bform select,#bform textarea,#bform button'))el.disabled=true;
+  if(ro||ext)for(const el of $$('#bform input,#bform select,#bform textarea,#bform button'))el.disabled=true;
   showSeg(cur.seg);liveMatch();
 }
 function curBien(){const form=$('#bform');if(!form)return null;const op=($('input[name=op]:checked',form)||{}).value||'Location';return collect(form,bienSpec(op))}
@@ -725,7 +727,7 @@ function csv(col){
 }
 function exportAll(kindExp){
   const d=today();
-  if(kindExp==='json')return saveFile('prospects-export-'+d+'.json',JSON.stringify({schema:'crm-prospects',version:1,exporte:d,parametres:S,location:D.location.map(strip),vente:D.vente.map(strip),biens:D.biens.map(strip)},null,2));
+  if(kindExp==='json')return saveFile('prospects-export-'+d+'.json',JSON.stringify({schema:'crm-prospects',version:1,exporte:d,parametres:S,location:D.location.map(strip),vente:D.vente.map(strip),biens:D.biens.filter(b=>!b.ext).map(strip)},null,2));
   return saveFile(kindExp+'-'+d+'.csv',csv(kindExp),kindExp);
 }
 
@@ -838,10 +840,10 @@ async function sync(force){
   try{
     const r=await api('data',null,force||!REV?'':'&rev='+REV);
     if(!r.unchanged){
-      REV=r.rev;for(const c of ['location','vente','biens'])D[c]=r[c]||[];for(const c of KINDS)D[c].forEach(normP);
+      REV=r.rev;for(const c of ['location','vente','biens'])D[c]=r[c]||[];D.biens=[...D.biens,...(r.biens_ext||[])];EXT_ERR=r.biens_ext_erreur||'';for(const c of KINDS)D[c].forEach(normP);
       S=Object.assign({},DEF_S,r.settings||{});if(!inList('Nogent-sur-Seine',S.secteurs))S.secteurs=[...arr(S.secteurs),...NOGENT];USERS=r.users||{};
       for(const k in ready)ready[k]=true;
-      note(r.unreadable?r.unreadable+' fiche(s) illisible(s) : la clé de chiffrement a-t-elle changé ?':'');
+      note([r.unreadable?r.unreadable+' fiche(s) illisible(s) : la clé de chiffrement a-t-elle changé ?':'',EXT_ERR].filter(Boolean).join(' · '));
       refresh();
     }
   }catch(e){if(e.code===401)showLogin();else note(e.message||'Connexion au serveur impossible.')}

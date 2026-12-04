@@ -160,6 +160,9 @@ case 'data':
     // Noms des auteurs des fiches (comptes ADHUB)
     $sql = 'SELECT id, name FROM users WHERE id IN (SELECT created_by FROM crm_fiches UNION SELECT updated_by FROM crm_fiches)';
     foreach (db()->query($sql) as $row) $res['users'][(string) $row['id']] = $row['name'];
+    $ext = prospects_biens_externes();
+    $res['biens_ext'] = $ext['biens'];
+    $res['biens_ext_erreur'] = $ext['erreur'];
     out($res);
 
 case 'put':
