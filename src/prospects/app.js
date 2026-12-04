@@ -29,20 +29,22 @@ const plural=(n,s,p)=>n+' '+(n>1?(p||s+'s'):s);
 
 /* ---------- référentiels ---------- */
 const QUAL=[
-  {k:'Chaud',s:'tout de suite',c:'#e5372b',d:'Projet immédiat, prêt à louer ou acheter',r:4},
-  {k:'Tiède',s:'dans 1 à 3 mois',c:'#f5871f',d:'Projet entre 1 et 3 mois',r:3},
-  {k:'À suivre',s:'dans 3 à 6 mois',c:'#f2c230',d:'Projet entre 3 et 6 mois',r:2},
-  {k:'Long terme',s:'dans plus de 6 mois',c:'#2fa866',d:'Projet à plus de 6 mois',r:1},
-  {k:'Inactif',s:'ne cherche plus',c:'#e6e8ec',d:'Abandonné, conclu ailleurs ou terminé',r:0}];
+  {k:'Urgent',s:'immédiatement ou sous un mois',c:'#e5372b',d:'Immédiatement ou sous un mois',r:4},
+  {k:'Court terme',s:'entre 1 et 3 mois',c:'#f5871f',d:'Entre 1 et 3 mois',r:3},
+  {k:'Moyen terme',s:'entre 3 et 6 mois',c:'#f2c230',d:'Entre 3 et 6 mois',r:2},
+  {k:'Long terme',s:'dans plus de 6 mois',c:'#2fa866',d:'Dans plus de 6 mois',r:1},
+  {k:'Non défini',s:'pas encore de date précise',c:'#8a93a3',d:'Pas encore de date précise',r:1}];
 const QR=Object.fromEntries(QUAL.map(q=>[q.k,q]));
-const URG2Q={'Immédiat':'Chaud','1 à 3 mois':'Tiède','3 à 6 mois':'À suivre','Plus de 6 mois':'Long terme'};
+// anciennes valeurs (première version) -> nouvelles
+const URG2Q={'Immédiat':'Urgent','1 à 3 mois':'Court terme','3 à 6 mois':'Moyen terme','Plus de 6 mois':'Long terme'};
+const OLDQ={'Chaud':'Urgent','Tiède':'Court terme','À suivre':'Moyen terme','Long terme':'Long terme'};
+const OLDST={'Nouveau':'En recherche','Qualifié':'En recherche','En recherche':'En recherche','Biens proposés':'Bien proposé','Visite effectuée':'Visite effectuée','Dossier déposé':'Dossier ou offre en cours','Offre faite':'Dossier ou offre en cours','Bail signé avec nous':'Projet concrétisé avec nous','Acquis avec nous':'Projet concrétisé avec nous','Trouvé ailleurs':'Projet concrétisé ailleurs','Acheté ailleurs':'Projet concrétisé ailleurs','Abandonné':'Recherche abandonnée'};
 const O={
   origine:['Leboncoin','SeLoger','Site de l’agence','Recommandation','Réseau','Vitrine / agence','Réseaux sociaux','Appel entrant','Autre'],
   typesL:['Studio','T1','T2','T3','T4','T5 et +','Maison','Colocation','Local professionnel','Bureau','Parking / garage'],
   typesV:['Appartement','Maison','Immeuble','Commerce / local','Bureau','Terrain','Parking / garage'],
   meuble:['Meublé','Non meublé','Indifférent'],
   duree:['Longue durée','Courte durée / saisonnière','Bail mobilité','Indifférent'],
-  urgence:Object.keys(URG2Q),
   garantie:['Garant physique','Visale','Garantie bancaire / autre','Aucune'],
   dossier:['Complet','Incomplet','Non transmis'],
   fin:['Comptant','Crédit bancaire','Apport + crédit'],
@@ -51,11 +53,9 @@ const O={
   objectif:['Résidence principale','Résidence secondaire','Investissement locatif','Achat-revente','Local professionnel','Autre'],
   travaux:['Aucun','Rafraîchissement','Rénovation','Gros travaux'],
   occupation:['Libre','Loué','Indifférent'],
-  stL:['Nouveau','Qualifié','En recherche','Biens proposés','Visite effectuée','Dossier déposé','Bail signé avec nous','Trouvé ailleurs','Abandonné'],
-  stV:['Nouveau','Qualifié','En recherche','Biens proposés','Visite effectuée','Offre faite','Acquis avec nous','Acheté ailleurs','Abandonné'],
+  st:['En recherche','Bien proposé','Visite programmée','Visite effectuée','Dossier ou offre en cours','Projet concrétisé avec nous','Projet concrétisé ailleurs','Recherche abandonnée'],
   crit:['Parking','Garage','Terrasse','Balcon','Jardin','Ascenseur','Cave','Proximité gare','Proximité commerces','Proximité écoles','Plain-pied','Rez-de-chaussée','Dernier étage','Lumineux','Calme','Vue dégagée','Animaux acceptés','Accès PMR','Fibre','Piscine','Chauffage individuel','Double vitrage'],
-  prefs:['Téléphone','SMS','Email','WhatsApp'],
-  consent:['Accordé','Non demandé','Refusé / retiré'],
+  preuve:['Accord oral lors d’un appel','SMS reçu','E-mail reçu','Formulaire signé','Autre'],
   histT:['Appel','SMS','Email','Rendez-vous','Visite','Bien proposé','Note'],
   etat:['Neuf','Très bon état','Bon état','À rafraîchir','À rénover','Gros travaux'],
   diffusion:['Réseau uniquement (avant diffusion)','Diffusé sur les portails'],
@@ -63,26 +63,40 @@ const O={
   meubleB:['Non meublé','Meublé'],
   dureeB:['Longue durée','Courte durée / saisonnière','Bail mobilité'],
   occB:['Libre','Loué']};
-const CLOSED={location:['Bail signé avec nous','Trouvé ailleurs','Abandonné'],vente:['Acquis avec nous','Acheté ailleurs','Abandonné']};
-const DEF_S={retention:36,frais:8,societe:'',contactRGPD:'',secteurs:['Troyes centre','Sainte-Savine','Saint-André-les-Vergers','La Chapelle-Saint-Luc','Saint-Julien-les-Villas','Pont-Sainte-Marie','Rosières-près-Troyes','Bréviandes','Saint-Parres-aux-Tertres','Lavau']};
+const CLOSED_ST=['Projet concrétisé avec nous','Projet concrétisé ailleurs','Recherche abandonnée'];
+const CLOSED={location:CLOSED_ST,vente:CLOSED_ST};
+const NOGENT=['Nogent-sur-Seine','Romilly-sur-Seine','Pont-sur-Seine','Marnay-sur-Seine','Saint-Aubin','Fontaine-Mâcon','La Motte-Tilly','Le Mériot','Courceroy','Ferreux-Quincey','Fontenay-de-Bossery','Bouy-sur-Orvin','Soligny-les-Étangs','Traînel','Villenauxe-la-Grande'];
+const DEF_S={retention:36,frais:8,societe:'',contactRGPD:'',secteurs:['Troyes centre','Sainte-Savine','Saint-André-les-Vergers','La Chapelle-Saint-Luc','Saint-Julien-les-Villas','Pont-Sainte-Marie','Rosières-près-Troyes','Bréviandes','Saint-Parres-aux-Tertres','Lavau',...NOGENT]};
 
-const CONTACT=['Identité et contact',[['prenom','Prénom'],['nom','Nom'],['tel','Téléphone','tel'],['email','Email','email'],['entree','Entrée dans la base','date'],['origine','Origine du contact','select',O.origine]]];
+const ESS=(k)=>['L’essentiel',[['prenom','Prénom'],['nom','Nom'],['tel','Téléphone','tel'],['budget',k==='location'?'Budget mensuel max, charges comprises (€)':'Budget max d’acquisition, frais inclus (€)','number'],['secteurs','Secteurs recherchés','tags','secteurs'],['types','Types de bien recherchés','multi',k==='location'?O.typesL:O.typesV],['qualif',k==='location'?'Quand souhaite-t-il louer ?':'Quand souhaite-t-il acheter ?','qual'],['statut','Où en sommes-nous avec ce prospect ?','select',O.st]]];
+const CONTACT=['Coordonnées et origine',[['email','Email','email'],['entree','Entrée dans la base','date'],['origine','Origine du contact','select',O.origine]]];
 const CRIT=['Critères',[['souhaits','Critères souhaités','tags','crit','Préférences : améliorent le score'],['imperatifs','Critères impératifs et non négociables','tags','crit','Un bien qui ne les a pas est écarté']]];
-const SUIVI=st=>['Qualification et suivi',[['qualif','Qualification','qual'],['statut','Statut du prospect','select',st],['dernier','Date du dernier échange','date'],['relance','Prochaine relance','date'],['commentaires','Commentaires et observations','area']]];
-const RGPDF=['Contact et RGPD',[['prefs','Préférences de contact','multi',O.prefs],['consent','Consentement aux sollicitations','select',O.consent],['consentDate','Date du consentement','date'],['contactEntrant','Dernier contact à son initiative','date',null,'Point de départ de la durée de conservation'],['stop','Ne plus contacter (opposition)','check']]];
+const SUIVI=['Suivi',[['dernier','Date du dernier échange','date'],['relance','Prochaine relance','date'],['commentaires','Commentaires et observations','area']]];
+const AUTH=['Autorisation de contact',[['okTel','Accepte de recevoir nos nouvelles offres par téléphone','check'],['okSms','Accepte de recevoir nos nouvelles offres par SMS','check'],['okMail','Accepte de recevoir nos nouvelles offres par e-mail','check'],['stop','Ne plus contacter','check'],['consentDate','Date de l’accord','date',null,'Remplie automatiquement quand une case est cochée'],['consentPreuve','Preuve de l’accord','select',O.preuve],['contactEntrant','Dernier contact à son initiative','date',null,'Point de départ de la durée de conservation']]];
 const SPEC={
-  location:[CONTACT,
-    ['Projet',[['budget','Budget mensuel max, charges comprises (€)','number'],['urgence','Urgence du projet','select',O.urgence],['types','Types de bien recherchés','multi',O.typesL],['secteurs','Secteurs recherchés','tags','secteurs'],['secteursAlt','Autres secteurs acceptés','tags','secteurs'],['surfMin','Surface min (m²)','number'],['chambresMin','Chambres min','number'],['meuble','Meublé','select',O.meuble],['duree','Durée de location','select',O.duree],['emmenagement','Emménagement souhaité','date']]],
+  location:[ESS('location'),CONTACT,
+    ['Projet en détail',[['secteursAlt','Autres secteurs acceptés','tags','secteurs'],['surfMin','Surface min (m²)','number'],['chambresMin','Chambres min','number'],['meuble','Meublé','select',O.meuble],['duree','Durée de location','select',O.duree],['emmenagement','Emménagement souhaité','date']]],
     ['Dossier locatif',[['garantie','Garant ou Visale','select',O.garantie],['dossier','État du dossier locatif','select',O.dossier],['revenus','Revenus mensuels déclarés (€)','number',null,'Seulement si nécessaire. Aucune pièce justificative dans cet outil.']]],
-    CRIT,SUIVI(O.stL),RGPDF],
-  vente:[CONTACT,
-    ['Projet',[['budget','Budget max d’acquisition, frais inclus (€)','number'],['apport','Apport personnel déclaré (€)','number'],['fin','Financement','select',O.fin],['banque','Démarches bancaires','select',O.banque],['cond','Achat conditionné à une vente','select',O.cond],['objectif','Objectif de l’achat','select',O.objectif],['nbAcq','Acquisitions envisagées','number'],['urgence','Urgence du projet','select',O.urgence]]],
-    ['Recherche',[['types','Types de bien recherchés','multi',O.typesV],['secteurs','Secteurs recherchés','tags','secteurs'],['secteursAlt','Autres secteurs acceptés','tags','secteurs'],['surfMin','Surface min (m²)','number'],['chambresMin','Chambres min','number'],['travaux','Travaux acceptés','select',O.travaux],['occupation','Bien libre ou loué','select',O.occupation],['rendement','Rendement brut min (%)','number',null,'Pour les investisseurs']]],
-    CRIT,SUIVI(O.stV),RGPDF]};
+    CRIT,SUIVI,AUTH],
+  vente:[ESS('vente'),CONTACT,
+    ['Financement',[['apport','Apport personnel déclaré (€)','number'],['fin','Financement','select',O.fin],['banque','Démarches bancaires','select',O.banque],['cond','Achat conditionné à une vente','select',O.cond],['objectif','Objectif de l’achat','select',O.objectif],['nbAcq','Acquisitions envisagées','number']]],
+    ['Projet en détail',[['secteursAlt','Autres secteurs acceptés','tags','secteurs'],['surfMin','Surface min (m²)','number'],['chambresMin','Chambres min','number'],['travaux','Travaux acceptés','select',O.travaux],['occupation','Bien libre ou loué','select',O.occupation],['rendement','Rendement brut min (%)','number',null,'Pour les investisseurs']]],
+    CRIT,SUIVI,AUTH]};
+const okAny=p=>!!(p.okTel||p.okSms||p.okMail);
+const okChan=p=>[p.okTel&&'téléphone',p.okSms&&'SMS',p.okMail&&'e-mail'].filter(Boolean);
+// remet les fiches de la première version au nouveau vocabulaire (en mémoire ; enregistré à la prochaine modification)
+function normP(p){
+  if(p.qualif==='Inactif'){p.qualif=null;if(!CLOSED_ST.includes(OLDST[p.statut]||p.statut))p.statut='Recherche abandonnée'}
+  if(OLDQ[p.qualif])p.qualif=OLDQ[p.qualif];
+  if(!p.qualif&&URG2Q[p.urgence])p.qualif=URG2Q[p.urgence];
+  if(OLDST[p.statut])p.statut=OLDST[p.statut];
+  if(p.consent==='Accordé'&&p.okTel===undefined&&p.okSms===undefined&&p.okMail===undefined){const pr=arr(p.prefs);p.okTel=pr.includes('Téléphone');p.okSms=pr.includes('SMS')||pr.includes('WhatsApp');p.okMail=pr.includes('Email')}
+  return p;
+}
 const bienSpec=op=>[
   ['Le bien',[['op','Opération','seg',['Location','Vente']],['ref','Référence ou intitulé'],['type','Type de bien','select',op==='Vente'?O.typesV:O.typesL],['secteur','Secteur','tag1','secteurs'],['adresse','Adresse'],['surface','Surface (m²)','number'],['chambres','Chambres','number'],['etat','État général','select',O.etat],['dispo','Disponibilité','date']]],
   ['Prix et conditions',op==='Vente'
-    ?[['prix','Prix de vente FAI (€)','number'],['occupation','Occupation','select',O.occB],['loyerActuel','Loyer actuel mensuel (€)','number',null,'Pour calculer le rendement des investisseurs']]
+    ?[['prix','Prix de vente FAI (€)','number'],['frais','Frais d’acquisition estimés (%)','number',null,'Laisser vide pour le taux par défaut ('+String(S.frais).replace('.',',')+' %)'],['occupation','Occupation','select',O.occB],['loyerActuel','Loyer actuel mensuel (€)','number',null,'Pour calculer le rendement des investisseurs']]
     :[['prix','Loyer mensuel charges comprises (€)','number'],['meuble','Meublé','select',O.meubleB],['duree','Type de bail','select',O.dureeB]]],
   ['Caractéristiques et équipements',[['equip','Équipements','tags','crit','Comparés aux critères souhaités et impératifs']]],
   ['Commercialisation',[['diffusion','Diffusion','select',O.diffusion],['statutB','Statut du bien','select',O.stB],['notes','Notes','area']]]];
@@ -103,20 +117,20 @@ applyTheme();
 
 /* ---------- état ---------- */
 const KINDS=['location','vente'];
-const KL={location:'Location',vente:'Vente'};
+const KL={location:'Location',vente:'Achat'};
 const D={location:[],vente:[],biens:[]};
 const ready={location:false,vente:false,biens:false};
 const fresh={location:false,vente:false,biens:false};
 let S=Object.assign({},DEF_S);
 let me=null,ME=null,CSRF='',REV=0,USERS={},mode='wait',ro=false,admin=false,view='tableau',kind='location',cur=null,busy=false,pollT=0;
-const newF=()=>({q:'',qual:[],statut:'',type:'',secteur:'',bmin:'',bmax:'',origine:'',urgence:'',ready:'',relance:'',stop:'hide',dup:false,extra:[],sort:'prio'});
+const newF=()=>({q:'',qual:[],statut:'',type:'',secteur:'',bmin:'',bmax:'',origine:'',ready:'',relance:'',stop:'hide',dup:false,extra:[],sort:'prio'});
 const F={location:newF(),vente:newF()};
 const FB={q:'',op:'',st:'actifs'};
 let DUP=new Map(),PROP=new Map();
 
-const isActive=(k,p)=>!p.anon&&p.qualif!=='Inactif'&&!CLOSED[k].includes(p.statut);
+const isActive=(k,p)=>!p.anon&&!CLOSED_ST.includes(p.statut);
 const name=p=>p.anon?'Fiche anonymisée':[p.prenom,(p.nom||'').toUpperCase()].filter(Boolean).join(' ')||'Sans nom';
-const qdot=q=>`<span class="qd" style="--q:${QR[q]?QR[q].c:'transparent'}" title="${esc(q||'Non qualifié')}"></span>`;
+const qdot=q=>`<span class="qd" style="--q:${QR[q]?QR[q].c:'transparent'}" title="${esc(q||'Délai non renseigné')}"></span>`;
 const bienActive=b=>!b.statutB||b.statutB==='Disponible'||b.statutB==='Sous option / offre';
 const bienLabel=b=>b?[b.ref||b.type||'Bien',b.secteur,b.op==='Location'?(eur(b.prix)&&eur(b.prix)+'/mois'):keur(b.prix)].filter(Boolean).join(' · '):'';
 const retStart=p=>maxD(p.entree,p.contactEntrant)||p.maj||today();
@@ -142,7 +156,7 @@ const ETAT_LVL={'Neuf':0,'Très bon état':0,'Bon état':0,'À rafraîchir':1,'�
 const LVL=['Écarté','À étudier','Compatible','Très compatible'];
 function evalMatch(b,p,k){
   const C=[],add=(l,s,imp,w,det,v)=>C.push({l,s,imp,w,det,v});
-  const vente=k==='vente',cost=num(b.prix)*(vente?1+num(S.frais)/100:1);
+  const vente=k==='vente',cost=num(b.prix)*(vente?1+(has(b.frais)?num(b.frais):num(S.frais))/100:1);
   const money=n=>vente?keur(n):eur(n);
   if(!num(p.budget))add('Budget','miss',true,30,'budget du prospect non renseigné');
   else if(!num(b.prix))add('Budget','miss',true,30,'prix du bien non renseigné');
@@ -238,34 +252,38 @@ function vTableau(){
   const T=today(),A={location:D.location.filter(p=>isActive('location',p)),vente:D.vente.filter(p=>isActive('vente',p))};
   const all=[...A.location.map(p=>({k:'location',p})),...A.vente.map(p=>({k:'vente',p}))];
   const due=all.filter(x=>!x.p.stop&&x.p.relance&&x.p.relance<=T).sort((a,c)=>a.p.relance.localeCompare(c.p.relance));
-  const late=due.filter(x=>x.p.relance<T).length,hot=all.filter(x=>x.p.qualif==='Chaud').length;
-  const bA=D.biens.filter(bienActive),off=bA.filter(b=>String(b.diffusion||'').startsWith('Réseau')).length;
+  const urg=k=>A[k].filter(p=>p.qualif==='Urgent').length;
+  const visites=all.filter(x=>x.p.statut==='Visite programmée');
   const purge=[...D.location,...D.vente].filter(p=>!p.anon&&retEnd(p)<T).length;
   const bL=A.location.map(p=>num(p.budget)).filter(Boolean),bV=A.vente.map(p=>num(p.budget)).filter(Boolean);
   const sect=countBy(all,x=>x.p.secteurs).slice(0,8).map(r=>({...r,sub:'secteur principal'}));
   const alt=countBy(all,x=>x.p.secteursAlt);
-  el.innerHTML=`<h2 class="vt">Tableau de bord</h2>
+  const rep=QUAL.map(q=>({q,v:all.filter(x=>(x.p.qualif||'Non défini')===q.k).length})),repMax=Math.max(1,...rep.map(x=>x.v));
+  el.innerHTML=`<h2 class="vt">Mes prospects immobiliers</h2>
+  ${purge?`<p class="warnbox" style="display:block;margin:0 0 14px">${plural(purge,'fiche à supprimer ou à actualiser','fiches à supprimer ou à actualiser')} (plus de ${esc(S.retention)} mois sans contact). <a href="#rgpd" class="lnk">Voir dans Paramètres et confidentialité</a></p>`:''}
   <div class="tiles">
-    <div class="tile"><span>Prospects en cours</span><b>${all.length}</b><small>tous ceux qui cherchent encore · location ${A.location.length}, vente ${A.vente.length}</small></div>
-    <div class="tile"><span>Prêts tout de suite</span><b>${hot}</b><small>parmi eux, les « chauds » : projet immédiat</small></div>
-    <div class="tile${due.length?' alert':''}"><span>Relances à faire</span><b>${due.length}</b><small>${late?plural(late,'en retard','en retard'):'aucune en retard'}</small></div>
-    <div class="tile"><span>Biens en portefeuille</span><b>${bA.length}</b><small>${off} réservé${off>1?'s':''} au réseau</small></div>
-    <div class="tile${purge?' alert':''}"><span>Fiches trop anciennes</span><b>${purge}</b><small>plus de ${esc(S.retention)} mois sans contact : à supprimer</small></div>
+    <a class="tile" href="#location" style="text-decoration:none;color:inherit"><span>Prospects location</span><b>${A.location.length}</b><small>dont ${plural(urg('location'),'recherche urgente','recherches urgentes')}</small></a>
+    <a class="tile" href="#vente" style="text-decoration:none;color:inherit"><span>Prospects acheteurs</span><b>${A.vente.length}</b><small>dont ${plural(urg('vente'),'recherche urgente','recherches urgentes')}</small></a>
+    <a class="tile${due.length?' alert':''}" href="#relances" style="text-decoration:none;color:inherit"><span>Relances à effectuer</span><b>${due.length}</b><small>aujourd’hui et en retard</small></a>
+    <div class="tile"><span>Visites programmées</span><b>${visites.length}</b><small>${visites.length?esc(visites.slice(0,3).map(x=>name(x.p)).join(', ')):'aucune pour l’instant'}</small></div>
   </div>
   <div class="dgrid">
-    <section class="panelc"><h3>Qualification des prospects</h3><p class="lead">Répartition de toutes les fiches, inactives comprises.</p>${qbar(D.location.filter(p=>!p.anon),'Location')}${qbar(D.vente.filter(p=>!p.anon),'Vente')}</section>
+    <section class="panelc"><h3>Répartition des recherches en cours</h3><p class="lead">Selon le délai de recherche.</p><div class="bars">${rep.map(x=>`<div class="br" title="${esc(x.q.k+' : '+x.v)}"><span class="bl">${esc(x.q.k==='Urgent'?'Urgentes':x.q.k)}</span><span class="bt"><i style="width:${(x.v/repMax*100).toFixed(1)}%;background:${x.q.c}"></i></span><span class="bv">${x.v}</span></div>`).join('')}</div></section>
+    <section class="panelc"><h3>Trouver des prospects pour un nouveau bien</h3><p class="lead">Saisis le bien : l’outil liste aussitôt les personnes à appeler.</p>${ro?'':'<button class="b pri" type="button" data-newb>+ Nouveau bien</button>'} <a class="b" href="#biens">Voir les biens</a></section>
     <section class="panelc"><h3>Relances à effectuer</h3><p class="lead">${due.length?'Les plus anciennes d’abord.':'Rien à relancer aujourd’hui.'}</p>${due.slice(0,7).map(x=>`<div class="row" role="button" tabindex="0" data-k="${x.k}" data-id="${esc(x.p.id)}" data-seg="hist"><time class="${x.p.relance<T?'late':'today'}">${esc(fmtW(x.p.relance))}</time><div>${qdot(x.p.qualif)}<span class="kd" data-k="${x.k}">${KL[x.k]}</span><b>${esc(name(x.p))}</b><span class="ac">${esc(x.p.tel||'')}</span></div></div>`).join('')}${due.length>7?'<p><a href="#relances" class="lnk">Voir toutes les relances</a></p>':''}</section>
+  </div>
+  <details class="adv"><summary>Statistiques détaillées</summary><div class="dgrid" style="margin-top:6px">
     <section class="panelc"><h3>Budgets recherchés · location</h3><p class="lead">${bL.length?'Médiane '+eur(median(bL))+' par mois, charges comprises.':'Aucun budget renseigné.'}</p>${bL.length?bars(brackets(bL,[0,500,700,900,1200,Infinity],['Moins de 500 €','500 à 700 €','700 à 900 €','900 à 1 200 €','1 200 € et plus'])):''}</section>
-    <section class="panelc"><h3>Budgets recherchés · vente</h3><p class="lead">${bV.length?'Médiane '+keur(median(bV))+', frais inclus.':'Aucun budget renseigné.'}</p>${bV.length?bars(brackets(bV,[0,150e3,250e3,400e3,600e3,Infinity],['Moins de 150 k€','150 à 250 k€','250 à 400 k€','400 à 600 k€','600 k€ et plus'])):''}</section>
-    <section class="panelc"><h3>Secteurs les plus demandés</h3><p class="lead">Secteurs principaux des prospects actifs${alt.length?' ; '+alt.slice(0,3).map(a=>a.l).join(', ')+' reviennent aussi en secteur accepté':''}.</p>${bars(sect)}</section>
-    <section class="panelc"><h3>Types de bien demandés</h3><div class="two-col"><div><p class="lead">Location</p>${bars(countBy(A.location,p=>p.types).slice(0,6))}</div><div><p class="lead">Vente</p>${bars(countBy(A.vente,p=>p.types).slice(0,6))}</div></div></section>
+    <section class="panelc"><h3>Budgets recherchés · achat</h3><p class="lead">${bV.length?'Médiane '+keur(median(bV))+', frais inclus.':'Aucun budget renseigné.'}</p>${bV.length?bars(brackets(bV,[0,150e3,250e3,400e3,600e3,Infinity],['Moins de 150 k€','150 à 250 k€','250 à 400 k€','400 à 600 k€','600 k€ et plus'])):''}</section>
+    <section class="panelc"><h3>Secteurs les plus demandés</h3><p class="lead">Secteurs principaux des recherches en cours${alt.length?' ; '+alt.slice(0,3).map(a=>a.l).join(', ')+' reviennent aussi en secteur accepté':''}.</p>${bars(sect)}</section>
+    <section class="panelc"><h3>Types de bien demandés</h3><div class="two-col"><div><p class="lead">Location</p>${bars(countBy(A.location,p=>p.types).slice(0,6))}</div><div><p class="lead">Achat</p>${bars(countBy(A.vente,p=>p.types).slice(0,6))}</div></div></section>
     <section class="panelc"><h3>Origine des contacts</h3><p class="lead">Toutes fiches confondues.</p>${bars(countBy([...D.location,...D.vente].filter(p=>!p.anon),p=>p.origine).slice(0,7))}</section>
-  </div>`;
+  </div></details>`;
 }
 
 function filterFields(k){
-  const st=k==='location'?O.stL:O.stV,ty=k==='location'?O.typesL:O.typesV;
-  return [['statut','Statut',st],['type','Type de bien',ty],['secteur','Secteur',allSecteurs()],['origine','Origine',O.origine],['urgence','Urgence',O.urgence],['ready',k==='location'?'Dossier locatif':'Démarches bancaires',k==='location'?O.dossier:O.banque]];
+  const st=O.st,ty=k==='location'?O.typesL:O.typesV;
+  return [['statut','Statut',st],['type','Type de bien',ty],['secteur','Secteur',allSecteurs()],['origine','Origine',O.origine],['ready',k==='location'?'Dossier locatif':'Démarches bancaires',k==='location'?O.dossier:O.banque]];
 }
 function vListPanel(){
   const k=kind,f=F[k],sel=(key,lab,opts)=>`<label>${esc(lab)}<select data-ff="${key}"><option value="">Tous</option>${opts.map(o=>`<option${o===f[key]?' selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
@@ -297,18 +315,19 @@ function condOk(v,c,t){
   }
 }
 const textOf=p=>Object.entries(p).filter(([key])=>key!=='hist'&&key!=='id'&&key[0]!=='_').map(([,v])=>Array.isArray(v)?v.join(' '):v).join(' ')+' '+arr(p.hist).map(h=>(h.txt||'')+' '+(h.t||'')).join(' ');
-function nFilters(f){return ['statut','type','secteur','bmin','bmax','origine','urgence','ready','relance'].filter(x=>has(f[x])).length+(f.stop!=='hide'?1:0)+(f.dup?1:0)+f.extra.filter(c=>c.k).length+f.qual.length}
+function nFilters(f){return ['statut','type','secteur','bmin','bmax','origine','ready','relance'].filter(x=>has(f[x])).length+(f.stop!=='hide'?1:0)+(f.dup?1:0)+f.extra.filter(c=>c.k).length+f.qual.length}
 function filterList(k){
   const f=F[k],T=today(),q=norm(f.q),types=Object.fromEntries(fieldsOf(SPEC[k]).map(x=>[x[0],x[2]]));
   return D[k].filter(p=>{
-    if(f.qual.length){if(!f.qual.includes(p.qualif))return false}else if(p.qualif==='Inactif'||p.anon)return false;
+    if(p.anon)return false;
+    if(f.qual.length&&!f.qual.includes(p.qualif))return false;
+    if(!f.statut&&!isActive(k,p))return false;
     if(f.statut&&p.statut!==f.statut)return false;
     if(f.type&&!inList(f.type,p.types))return false;
     if(f.secteur&&!inList(f.secteur,[...arr(p.secteurs),...arr(p.secteursAlt)]))return false;
     if(has(f.bmin)&&num(p.budget)<num(f.bmin))return false;
     if(has(f.bmax)&&(!num(p.budget)||num(p.budget)>num(f.bmax)))return false;
     if(f.origine&&p.origine!==f.origine)return false;
-    if(f.urgence&&p.urgence!==f.urgence)return false;
     if(f.ready&&(k==='location'?p.dossier:p.banque)!==f.ready)return false;
     const r=p.relance;
     if(f.relance==='late'&&!(r&&r<T))return false;
@@ -336,7 +355,7 @@ function sortList(k,a){
 }
 function vList(){
   const k=kind,f=F[k];
-  $('#lt').textContent=k==='location'?'Prospects location':'Prospects vente';
+  $('#lt').textContent=k==='location'?'Prospects location':'Prospects acheteurs';
   $('#quals').innerHTML=QUAL.map(q=>{const n=D[k].filter(p=>p.qualif===q.k&&!p.anon).length;return `<button type="button" class="qc" data-q="${esc(q.k)}" aria-pressed="${f.qual.includes(q.k)}" style="--q:${q.c}"><span class="qd"></span><span><b>${esc(q.k)}</b><small>${esc(q.d)}</small></span><em>${n}</em></button>`}).join('');
   if($('#q').value!==f.q)$('#q').value=f.q;
   $('#sort').value=f.sort;
@@ -348,20 +367,20 @@ function vListBody(){
   $('#fcount').textContent=n||'';
   if(!ready[k]){el.innerHTML='<p class="empty">Chargement des fiches…</p>';$('#meta').textContent='';return}
   const a=sortList(k,filterList(k)),T=today();
-  const inact=D[k].filter(p=>p.qualif==='Inactif'||p.anon).length;
-  $('#meta').textContent=plural(a.length,'prospect')+' affiché'+(a.length>1?'s':'')+(!f.qual.length&&inact?' · '+plural(inact,'fiche inactive masquée','fiches inactives masquées'):'')+(n?' · filtres actifs':'');
+  const inact=D[k].filter(p=>!isActive(k,p)).length;
+  $('#meta').textContent=plural(a.length,'prospect')+' affiché'+(a.length>1?'s':'')+(!f.qual.length&&inact?' · '+plural(inact,'recherche terminée masquée','recherches terminées masquées'):'')+(n?' · filtres actifs':'');
   if(!D[k].length){el.innerHTML=`<div class="empty"><p style="margin:0">Aucun prospect ${k} pour l’instant.</p>${ro?'':'<button class="b pri" type="button" data-new>+ Ajouter un prospect</button>'}</div>`;return}
   if(!a.length){el.innerHTML='<div class="empty"><p style="margin:0">Aucune fiche ne correspond à ces critères.</p><button class="b" type="button" id="fclear2">Effacer les filtres</button></div>';return}
-  el.innerHTML=`<table class="pt stack"><thead><tr><th>Qualification</th><th>Prospect</th><th>Contact</th><th class="n">Budget</th><th>Recherche</th><th>Statut</th><th>Relance</th><th class="n">Biens</th></tr></thead><tbody>${a.map(p=>{
+  el.innerHTML=`<table class="pt stack"><thead><tr><th>Délai</th><th>Prospect</th><th>Contact</th><th class="n">Budget</th><th>Recherche</th><th>Statut</th><th>Relance</th><th class="n">Biens</th></tr></thead><tbody>${a.map(p=>{
     const nb=isActive(k,p)&&!p.stop?biensFor(k,p).length:0,d=dupsOf(k,p).length,seen=arr(p.hist).filter(e=>e.bien).length;
     const sub2=k==='location'?(p.dossier?'Dossier '+p.dossier.toLowerCase():''):(p.fin==='Comptant'?'Comptant':p.banque||'');
     return `<tr class="${isActive(k,p)?'':'off'}" data-k="${k}" data-id="${esc(p.id)}" tabindex="0">
-    <td data-l="Qualification">${qdot(p.qualif)} <b>${esc(p.qualif||'Non qualifié')}</b>${QR[p.qualif]?`<small>${esc(QR[p.qualif].s)}</small>`:''}</td>
-    <td data-l="Prospect"><span class="nm">${esc(name(p))}</span>${p.exemple?'<span class="tg ex">Exemple</span>':''}${d?'<span class="tg dup">Doublon ?</span>':''}${p.stop?'<span class="tg stop">Ne plus contacter</span>':''}<small>${esc([p.origine,p.entree&&'entré le '+fmtD(p.entree)].filter(Boolean).join(' · '))}</small></td>
+    <td data-l="Délai">${qdot(p.qualif)} <b>${esc(p.qualif||'Non défini')}</b>${QR[p.qualif]?`<small>${esc(QR[p.qualif].s)}</small>`:''}</td>
+    <td data-l="Prospect"><span class="nm">${esc(name(p))}</span>${p.exemple?'<span class="tg ex">Exemple</span>':''}${d?'<span class="tg dup">Doublon ?</span>':''}${p.stop?'<span class="tg stop">Ne plus contacter</span>':!okAny(p)?'<span class="tg">Sans autorisation de contact</span>':''}<small>${esc([p.origine,p.entree&&'entré le '+fmtD(p.entree)].filter(Boolean).join(' · '))}</small></td>
     <td data-l="Contact">${esc(p.tel||'')}<small>${esc(p.email||'')}</small></td>
     <td data-l="Budget" class="n">${esc(k==='location'?(eur(p.budget)?eur(p.budget)+'/mois':'—'):(keur(p.budget)||'—'))}<small>${esc(sub2)}</small></td>
     <td data-l="Recherche">${esc(arr(p.types).join(', ')||'—')}<small>${esc(arr(p.secteurs).join(', '))}</small></td>
-    <td data-l="Statut">${esc(p.statut||'—')}<small>${esc([p.urgence,seen?plural(seen,'bien proposé','biens proposés'):''].filter(Boolean).join(' · '))}</small></td>
+    <td data-l="Statut">${esc(p.statut||'—')}<small>${esc(seen?plural(seen,'bien proposé','biens proposés'):'')}</small></td>
     <td data-l="Relance">${relChip(p)}</td>
     <td data-l="Biens compatibles" class="n">${nb?`<span class="mb" title="${plural(nb,'bien compatible','biens compatibles')}">${nb}</span>`:'<span class="mute">0</span>'}</td></tr>`}).join('')}</tbody></table>`;
 }
@@ -374,14 +393,14 @@ function vBiens(){
   if(!D.biens.length){el.innerHTML=`<div class="empty"><p style="margin:0">Aucun bien enregistré. Ajoute le prochain bien qui entre en portefeuille pour voir immédiatement qui appeler.</p>${ro?'':'<button class="b pri" type="button" data-newb>+ Nouveau bien</button>'}</div>`;return}
   if(!a.length){el.innerHTML='<p class="empty">Aucun bien ne correspond.</p>';return}
   el.innerHTML=a.map(b=>{
-    const r=bienActive(b)&&b.op?matchBien(b):null,hot=r?r.list.filter(x=>x.p.qualif==='Chaud').length:0,top=r?r.list.filter(x=>x.m.lvl===3).length:0;
+    const r=bienActive(b)&&b.op?matchBien(b):null,hot=r?r.list.filter(x=>x.p.qualif==='Urgent').length:0,top=r?r.list.filter(x=>x.m.lvl===3).length:0;
     return `<div class="bc${bienActive(b)?'':' off'}" role="button" tabindex="0" data-b="${esc(b.id)}">
       <div class="bch"><span class="op" data-op="${esc(b.op)}">${esc(b.op||'—')}</span>${String(b.diffusion||'').startsWith('Réseau')?'<span class="tg gold">Réseau uniquement</span>':''}${b.exemple?'<span class="tg ex">Exemple</span>':''}<span class="stt">${esc(b.statutB||'')}</span></div>
       <h3>${esc(b.ref||b.type||'Bien sans intitulé')}</h3>
       <p class="px">${esc(b.op==='Location'?(eur(b.prix)?eur(b.prix)+' CC/mois':''):eur(b.prix))}</p>
       <p class="hd">${esc([b.type,num(b.surface)?b.surface+' m²':'',has(b.chambres)?plural(num(b.chambres),'chambre'):''].filter(Boolean).join(' · '))}</p>
       <p class="sub">${esc([b.secteur,b.etat,b.dispo&&'libre le '+fmtD(b.dispo)].filter(Boolean).join(' · '))}</p>
-      ${r?`<p class="mt"><b>${r.list.length}</b> ${r.list.length>1?'prospects compatibles':'prospect compatible'}${top?` · ${top} très compatible${top>1?'s':''}`:''}${hot?` · ${hot} chaud${hot>1?'s':''}`:''}</p>`:''}</div>`}).join('');
+      ${r?`<p class="mt"><b>${r.list.length}</b> ${r.list.length>1?'prospects compatibles':'prospect compatible'}${top?` · ${top} très compatible${top>1?'s':''}`:''}${hot?` · ${hot} urgent${hot>1?'s':''}`:''}</p>`:''}</div>`}).join('');
 }
 
 function vRelances(){
@@ -393,8 +412,8 @@ function vRelances(){
   const last=p=>{const h=arr(p.hist).slice().sort((a,c)=>(c.d||'').localeCompare(a.d||''))[0];return h?(h.t+(h.txt?' : '+h.txt:'')+' ('+fmtD(h.d)+')'):p.commentaires||'Aucun échange enregistré'};
   const row=(x,cls)=>`<div class="row" role="button" tabindex="0" data-k="${x.k}" data-id="${esc(x.p.id)}" data-seg="hist"><time class="${cls}">${esc(x.p.relance?fmtW(x.p.relance):'—')}</time><div>${qdot(x.p.qualif)}<span class="kd" data-k="${x.k}">${KL[x.k]}</span><b>${esc(name(x.p))}</b> <span class="mute">${esc(x.p.tel||x.p.email||'')}</span><span class="ac">${esc(last(x.p))}</span></div></div>`;
   const grp=(t,items,cls)=>items.length?`<h3>${t} <span>${items.length}</span></h3>${items.map(x=>row(x,cls)).join('')}`:'';
-  const noRel=all.filter(x=>!x.p.relance&&(x.p.qualif==='Chaud'||x.p.qualif==='Tiède'));
-  const html=grp('En retard',wr.filter(x=>x.p.relance<T),'late')+grp('Aujourd’hui',wr.filter(x=>x.p.relance===T),'today')+grp('7 prochains jours',wr.filter(x=>x.p.relance>T&&x.p.relance<=W),'')+grp('Plus tard',wr.filter(x=>x.p.relance>W),'')+grp('Chauds ou tièdes sans relance prévue',noRel,'');
+  const noRel=all.filter(x=>!x.p.relance&&(x.p.qualif==='Urgent'||x.p.qualif==='Court terme'));
+  const html=grp('En retard',wr.filter(x=>x.p.relance<T),'late')+grp('Aujourd’hui',wr.filter(x=>x.p.relance===T),'today')+grp('7 prochains jours',wr.filter(x=>x.p.relance>T&&x.p.relance<=W),'')+grp('Plus tard',wr.filter(x=>x.p.relance>W),'')+grp('Urgents ou court terme sans relance prévue',noRel,'');
   el.innerHTML='<h2 class="vt">Relances</h2><p class="meta">Prospects en cours uniquement ; les personnes en opposition (« ne plus contacter ») n’apparaissent pas. Touche une ligne pour noter l’échange.</p>'+(html||'<p class="empty">Aucune relance prévue. Ajoute une date de prochaine relance sur une fiche pour la retrouver ici.</p>');
 }
 
@@ -408,25 +427,26 @@ function vRgpd(){
   const soon=fiches.filter(x=>x.end<=lim).sort((a,c)=>a.end.localeCompare(c.end));
   const stops=fiches.filter(x=>x.p.stop);
   const dis=admin&&!ro?'':' disabled';
-  el.innerHTML=`<h2 class="vt">Données perso</h2><div class="rgpd">
+  el.innerHTML=`<h2 class="vt">Paramètres et confidentialité</h2><div class="rgpd">
   <section class="panelc"><h3>Ce que la loi (RGPD) demande</h3><p>Garder le nom et le téléphone de particuliers est autorisé, à trois conditions. L’outil s’occupe du reste : les fiches sont protégées et chaque modification est tracée.</p></section>
   <section class="panelc"><h3>1. Prévenir la personne</h3><p class="lead">Quand on enregistre quelqu’un, lui dire (oralement, par SMS ou e-mail) que ses coordonnées sont gardées pour lui proposer des biens. Texte prêt à envoyer :</p>
     <div class="mention" id="mention">${esc(mentionText())}</div><p style="margin-top:10px"><button class="b sm" type="button" id="copyMention">Copier le texte</button></p></section>
   <section class="panelc"><h3>2. Ne pas garder une fiche plus de ${esc(S.retention)} mois</h3><p class="lead">Délai compté depuis l’entrée de la personne ou son dernier contact. Voici les fiches arrivées au bout, ou qui y arrivent dans les 60 jours : les supprimer, ou les « anonymiser » (on efface le nom et les coordonnées, on garde seulement ce qu’elle cherchait pour les statistiques).</p>
     <div class="plist">${soon.length?soon.map(x=>`<div class="prow"><div class="grow">${qdot(x.p.qualif)} <button type="button" class="lnk" data-k="${x.k}" data-id="${esc(x.p.id)}">${esc(name(x.p))}</button> <span class="kd" data-k="${x.k}">${KL[x.k]}</span><small>${x.end<T?'Échéance dépassée depuis le ':'Échéance le '}${esc(fmtD(x.end))} · dernier contact à son initiative ou entrée : ${esc(fmtD(retStart(x.p)))}</small></div>${admin&&!ro?`<button class="b sm" type="button" data-anon="${x.k}/${esc(x.p.id)}">Anonymiser</button><button class="b sm danger" type="button" data-purge="${x.k}/${esc(x.p.id)}">Supprimer</button>`:''}</div>`).join(''):'<p class="mute">Aucune fiche n’arrive à échéance.</p>'}</div></section>
-  <section class="panelc"><h3>3. Ne plus appeler ceux qui l’ont demandé</h3><p class="lead">Cocher « Ne plus contacter » sur la fiche : la personne disparaît des relances et des propositions de biens. Liste actuelle :</p>
+  <section class="panelc"><h3>3. Respecter les autorisations de contact</h3><p class="lead">Sur chaque fiche, « Autorisation de contact » : cocher ce que la personne accepte (téléphone, SMS, e-mail) avec la date et la preuve de l’accord, ou « Ne plus contacter ». Sans autorisation, elle n’est pas reprise dans les listes d’appels ; avec « Ne plus contacter », elle disparaît des relances et des propositions de biens. Personnes à ne plus contacter :</p>
     ${stops.length?stops.map(x=>`<div class="prow"><div class="grow"><button type="button" class="lnk" data-k="${x.k}" data-id="${esc(x.p.id)}">${esc(name(x.p))}</button> <span class="kd" data-k="${x.k}">${KL[x.k]}</span></div></div>`).join(''):'<p class="mute">Aucune opposition enregistrée.</p>'}</section>
-  <details class="adv"><summary>Réglages et options avancées</summary><div class="rgpd">
   <section class="panelc"><h3>Paramètres</h3>
     <div class="setg">
       <label>Durée de conservation (mois)<input type="number" min="1" id="s-retention" value="${esc(S.retention)}"${dis}></label>
-      <label>Frais d’acquisition estimés (%)<input type="number" min="0" step="0.1" id="s-frais" value="${esc(S.frais)}"${dis}></label>
+      <label>Frais d’acquisition par défaut (%)<input type="number" min="0" step="0.1" id="s-frais" value="${esc(S.frais)}"${dis}></label>
       <label>Société responsable du traitement<input id="s-societe" value="${esc(S.societe)}"${dis}></label>
       <label>Contact pour exercer ses droits<input id="s-contactRGPD" value="${esc(S.contactRGPD)}" placeholder="Email ou adresse postale"${dis}></label>
       <label class="w">Secteurs proposés à la saisie (un par ligne)<textarea id="s-secteurs" rows="5"${dis}>${esc(arr(S.secteurs).join('\n'))}</textarea></label>
     </div>
-    <p class="mute" style="margin-top:8px">Repère CNIL pour les prospects : 3 ans à compter de la collecte ou du dernier contact émanant du prospect. Les frais servent à comparer le prix d’un bien en vente au budget « frais inclus » des acheteurs.</p>
+    <p class="mute" style="margin-top:8px">Repère CNIL pour les prospects : 3 ans à compter de la collecte ou du dernier contact émanant du prospect. Les frais servent à comparer le prix d’un bien en vente au budget « frais inclus » des acheteurs ; chaque bien peut avoir son propre taux.</p>
     ${admin&&!ro?'<button class="b pri" type="button" id="saveS">Enregistrer les paramètres</button>':'<p class="mute">Réservé aux éditeurs.</p>'}</section>
+  <details class="adv"><summary>Réglages et options avancées</summary><div class="rgpd">
+  
   <section class="panelc"><h3>Accès et droits</h3>
     <p>Chaque collaborateur se connecte avec son propre compte AD'Hub. <b>Lecteur</b> : consultation seule. <b>Contributeur</b> : consulter, créer et modifier les fiches. <b>Éditeur</b> : en plus, régler les paramètres, anonymiser et purger. Les fiches sont chiffrées en base (AES-256-GCM) et chaque action est journalisée.</p>
     <p class="mute">Ton accès : ${esc(roleLabel())}.</p>
@@ -436,7 +456,7 @@ function vRgpd(){
   <section class="panelc"><h3>Bonnes pratiques intégrées</h3><ul>
     <li>Revenus des candidats locataires : à ne renseigner que si c’est nécessaire ; aucune pièce justificative n’est stockée ici.</li>
     <li>Droit d’accès et de portabilité : bouton « Exporter » sur chaque fiche. Droit à l’effacement : « Supprimer » ou « Anonymiser ».</li>
-    <li>Opposition : case « Ne plus contacter » ; préférences de contact et consentement renseignés sur la fiche.</li>
+    <li>Autorisations de contact par canal (téléphone, SMS, e-mail) avec date et preuve de l’accord ; case « Ne plus contacter ».</li>
     <li>Doublons repérés par téléphone et email pour éviter les fiches multiples d’une même personne.</li></ul></section>
   </div></details>
   </div>`;
@@ -449,7 +469,7 @@ function fieldHTML(f,v){
   let inp;
   switch(t){
     case 'select':inp=`<select id="${id}" name="${key}"><option value="">—</option>${o.map(x=>`<option${x===val?' selected':''}>${esc(x)}</option>`).join('')}${has(val)&&!o.includes(val)?`<option selected>${esc(val)}</option>`:''}</select>`;break;
-    case 'qual':inp=`<div class="qpick" role="radiogroup" aria-label="Qualification">${QUAL.map(q=>`<label style="--q:${q.c}" title="${esc(q.d)}"><input type="radio" name="${key}" value="${esc(q.k)}"${q.k===val?' checked':''}><span class="qd"></span>${esc(q.k)}</label>`).join('')}</div>`;break;
+    case 'qual':inp=`<div class="qpick" role="radiogroup" aria-label="Délai de recherche">${QUAL.map(q=>`<label style="--q:${q.c}" title="${esc(q.d)}"><input type="radio" name="${key}" value="${esc(q.k)}"${q.k===val?' checked':''}><span class="qd"></span>${esc(q.k)}<small class="mute" style="font-weight:400">&nbsp;· ${esc(q.s)}</small></label>`).join('')}</div>`;break;
     case 'multi':inp=`<div class="chips" data-multi="${key}" role="group" aria-label="${esc(lab)}">${o.map(x=>`<label><input type="checkbox" value="${esc(x)}"${arr(val).includes(x)?' checked':''}><span>${esc(x)}</span></label>`).join('')}</div>`;break;
     case 'seg':inp=`<div class="segin" role="radiogroup" aria-label="${esc(lab)}">${o.map(x=>`<label><input type="radio" name="${key}" value="${esc(x)}"${x===val?' checked':''}><span>${esc(x)}</span></label>`).join('')}</div>`;break;
     case 'tags':inp=`<div class="tags" data-tags="${key}">${arr(val).map(tagHTML).join('')}<input type="text" list="dl-${o}" placeholder="Ajouter…" aria-label="${esc(lab)}" autocomplete="off" enterkeyhint="done"></div>`;break;
@@ -462,6 +482,7 @@ function fieldHTML(f,v){
   return `<div class="fd${wide?' w':''}" data-f="${key}">${t==='check'?'':group?`<span class="lab">${esc(lab)}</span>`:`<label for="${id}">${esc(lab)}</label>`}${inp}${hint?`<small class="hint">${esc(hint)}</small>`:''}</div>`;
 }
 const tagHTML=t=>`<span class="tag"><span>${esc(t)}</span><button type="button" class="tx" aria-label="Retirer ${esc(t)}">×</button></span>`;
+const formP=(spec,v,extra,open)=>`<fieldset><legend>${esc(spec[0][0])}</legend>${spec[0][1].map(f=>fieldHTML(f,v)).join('')}${extra||''}</fieldset><details class="more"${open?' open':''}><summary>Compléter la fiche (facultatif)</summary>${spec.slice(1).map(([g,fs])=>`<fieldset><legend>${esc(g)}</legend>${fs.map(f=>fieldHTML(f,v)).join('')}</fieldset>`).join('')}</details>`;
 const formHTML=(spec,v,extra)=>spec.map(([g,fs],i)=>`<fieldset><legend>${esc(g)}</legend>${fs.map(f=>fieldHTML(f,v)).join('')}${i===0&&extra?extra:''}</fieldset>`).join('');
 function collect(form,spec){
   const o={};
@@ -506,14 +527,14 @@ function errMsg(m){const e=$('#ferr');if(e){e.textContent=m;e.hidden=!m;if(m)e.s
 function openP(k,id,seg){
   const p=id?getP(k,id):null;if(id&&!p)return;
   cur={type:'p',k,id,seg:seg||'fiche',dupOk:false,del:false};
-  const v=p||{entree:today(),statut:'Nouveau',prefs:['Téléphone'],consent:'Non demandé'};
+  const v=p||{entree:today(),statut:'En recherche',qualif:'Non défini'};
   const nH=p?arr(p.hist).length:0,nB=p&&isActive(k,p)&&!p.stop?biensFor(k,p).length:0;
   const segs=p?[['fiche','Fiche'],['hist','Historique'+(nH?' ('+nH+')':'')],['biens','Biens compatibles'+(nB?' ('+nB+')':'')]]:null;
-  const sum=p?`<div class="sum">${qdot(p.qualif)} <b>${esc(p.qualif||'Non qualifié')}</b>${p.tel?`<a href="tel:${esc(normTel(p.tel)||p.tel)}">${esc(p.tel)}</a>`:''}${p.email?`<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`:''}${p.stop?'<span class="tg stop">Ne plus contacter</span>':''}<span class="mute">Conservation jusqu’au ${esc(fmtD(retEnd(p)))}</span></div>`:'';
+  const sum=p?`<div class="sum">${qdot(p.qualif)} <b>${esc(p.qualif||'Non défini')}</b>${p.statut?`<span>${esc(p.statut)}</span>`:''}${p.tel?`<a href="tel:${esc(normTel(p.tel)||p.tel)}">${esc(p.tel)}</a>`:''}${p.email?`<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`:''}${p.stop?'<span class="tg stop">Ne plus contacter</span>':''}<span class="mute">Conservation jusqu’au ${esc(fmtD(retEnd(p)))}</span></div>`:'';
   const foot=ro?'<span class="sp"></span><button class="b" type="button" data-close>Fermer</button>'
     :`${p?'<button class="b ghost danger" type="button" id="delP">Supprimer</button>':''}<span class="sp"></span><button class="b ghost cancel" type="button" data-close>Annuler</button><button class="b pri" type="button" id="saveP">Enregistrer</button>`;
   openSheet({kick:p?'Prospect '+KL[k].toLowerCase():'Nouveau prospect',title:p?name(p):KL[k],segs,foot,
-    body:`<div class="pane" data-pane="fiche">${sum}<p class="err" id="ferr" hidden></p><form id="pform" novalidate>${formHTML(SPEC[k],v,'<div class="warnbox" id="dupw" hidden></div>')}</form>${p?`<div class="hadd"><b>Droits de la personne</b><p class="mute" style="margin:0;font-size:14px">Accès et portabilité : exporter la fiche complète. Effacement : supprimer la fiche${admin&&!ro?' ou l’anonymiser':''}.</p><div class="hrow" style="justify-content:flex-start"><button class="b sm" type="button" id="expP" style="flex:none">Exporter la fiche</button>${admin&&!ro?'<button class="b sm" type="button" id="anonP" style="flex:none">Anonymiser</button>':''}</div></div>`:''}</div>`
+    body:`<div class="pane" data-pane="fiche">${sum}<p class="err" id="ferr" hidden></p><form id="pform" novalidate>${formP(SPEC[k],v,'<div class="warnbox" id="dupw" hidden></div>',!!p)}</form>${p?`<div class="hadd"><b>Droits de la personne</b><p class="mute" style="margin:0;font-size:14px">Accès et portabilité : exporter la fiche complète. Effacement : supprimer la fiche${admin&&!ro?' ou l’anonymiser':''}.</p><div class="hrow" style="justify-content:flex-start"><button class="b sm" type="button" id="expP" style="flex:none">Exporter la fiche</button>${admin&&!ro?'<button class="b sm" type="button" id="anonP" style="flex:none">Anonymiser</button>':''}</div></div>`:''}</div>`
       +(p?`<div class="pane" data-pane="hist">${histForm(k,p)}<div id="hlist"></div></div><div class="pane" data-pane="biens" id="pbiens"></div>`:'')});
   if(p){renderHist();renderPBiens()}
   if(ro)for(const el of $$('#pform input,#pform select,#pform textarea,#pform button'))el.disabled=true;
@@ -576,11 +597,11 @@ function liveMatch(){
   const segB=$('#seg [data-seg-to=match]');if(segB)segB.textContent='Prospects compatibles ('+r.list.length+')';
   const row=x=>{const p=x.p,m=x.m,done=prop.find(e=>e.id===p.id&&e.k===x.k);
     return `<div class="res"><div class="rh">${qdot(p.qualif)}<button type="button" class="lnk" data-k="${x.k}" data-id="${esc(p.id)}">${esc(name(p))}</button><span class="pct">${m.pct} %</span></div>
-    <p class="rc">${esc([p.tel,p.qualif,x.k==='location'?(p.dossier&&'dossier '+p.dossier.toLowerCase()):(p.fin==='Comptant'?'comptant':p.banque),p.cond==='Oui'?'achat conditionné à une vente':''].filter(Boolean).join(' · '))}</p>
+    <p class="rc">${okAny(p)?'':'<span class="tg stop">Sans autorisation de contact</span> '}${esc([okAny(p)?'accepte : '+okChan(p).join(', '):'',p.tel,p.qualif,x.k==='location'?(p.dossier&&'dossier '+p.dossier.toLowerCase()):(p.fin==='Comptant'?'comptant':p.banque),p.cond==='Oui'?'achat conditionné à une vente':''].filter(Boolean).join(' · '))}</p>
     <div class="crs">${m.C.map(crChip).join('')}</div>${m.miss.length?`<p class="miss">À vérifier : ${esc(m.miss.map(c=>c.det).join(' ; '))}</p>`:''}
     <div class="ra">${done?`<span class="done">${esc(done.t)} le ${esc(fmtD(done.d))}</span>`:ro?'':`<button class="b sm" type="button" data-prop="${esc(p.id)}" data-pk="${x.k}">Marquer comme proposé</button>`}</div></div>`};
   const groups=[3,2,1].map(l=>{const it=r.list.filter(x=>x.m.lvl===l);return it.length?`<h4 class="lv lv${l}">${LVL[l]} <span>${it.length}</span></h4>${it.map(row).join('')}`:''}).join('');
-  el.innerHTML=`<div class="mhd"><h3>${r.list.length?plural(r.list.length,'prospect compatible','prospects compatibles'):'Aucun prospect compatible'}</h3>${r.list.length?'<button class="b sm gold" type="button" id="copyCalls">Copier la liste d’appels</button>':''}<p class="mute">Classés par niveau de compatibilité puis par priorité (qualification et avancement du dossier) · ${plural(r.excl.length,'écarté')} · ${r.ign} inactif${r.ign>1?'s':''} ou en opposition non pris en compte</p></div>`
+  el.innerHTML=`<div class="mhd"><h3>${r.list.length?plural(r.list.length,'prospect compatible','prospects compatibles'):'Aucun prospect compatible'}</h3>${r.list.length?'<button class="b sm gold" type="button" id="copyCalls">Copier la liste d’appels</button>':''}<p class="mute">Classés par compatibilité puis par délai et avancement du dossier · la liste d’appels ne reprend que les personnes qui ont donné leur accord · ${plural(r.excl.length,'écarté')} · ${r.ign} recherche${r.ign>1?'s':''} terminée${r.ign>1?'s':''} ou « ne plus contacter » non prise${r.ign>1?'s':''} en compte</p></div>`
     +(r.list.length?LEGEND+groups:'<p class="mute">Aucun prospect actif ne correspond à ce bien pour l’instant.</p>')
     +(r.excl.length?`<details class="excl"><summary>Écartés (${r.excl.length})</summary>${r.excl.map(x=>`<button type="button" class="xr" data-k="${x.k}" data-id="${esc(x.p.id)}">${qdot(x.p.qualif)}<b>${esc(name(x.p))}</b><span>${esc(x.m.ko.map(c=>c.l+' : '+c.det).join(' · '))}</span></button>`).join('')}</details>`:'');
 }
@@ -618,12 +639,12 @@ async function guard(fn){if(busy)return;busy=true;try{await fn()}catch(e){fail(e
 
 function saveP(){return guard(async()=>{
   const {k,id}=cur,o=collect($('#pform'),SPEC[k]);
-  if(!o.nom&&!o.prenom)return errMsg('Indique au moins un nom ou un prénom.');
+  if(!o.nom&&!o.prenom&&!o.tel)return errMsg('Indique au moins un nom ou un téléphone.');
   if(o.tel&&!normTel(o.tel))return errMsg('Le numéro de téléphone semble incomplet.');
   if(o.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.email))return errMsg('L’adresse email semble invalide.');
   if(!id&&dupsOf(k,Object.assign({id:null},o)).length&&!cur.dupOk){cur.dupOk=true;return errMsg('Ce contact semble déjà enregistré (voir l’alerte). Clique à nouveau sur Enregistrer pour créer quand même une nouvelle fiche.')}
   const old=id?getP(k,id):null;
-  if(!o.qualif&&URG2Q[o.urgence])o.qualif=URG2Q[o.urgence];
+  if((o.okTel||o.okSms||o.okMail)&&!o.consentDate)o.consentDate=today();
   const rec=Object.assign({},old?{hist:arr(old.hist),cree:old.cree||null,by:old.by||null}:{hist:[],cree:today(),by:me||null},o,{maj:today(),v:1});
   if(old&&old.exemple)rec.exemple=true;
   await put(k,id,rec);closeSheet();toast(id?'Fiche mise à jour':'Prospect ajouté');
@@ -651,7 +672,7 @@ function markProposed(pk,pid,bid){return guard(async()=>{
   const b=D.biens.find(x=>x.id===bid)||curBien()||{};
   const e={id:uid(),d:today(),t:'Bien proposé',txt:bienLabel(b)||null,bien:bid,in:false,by:me||null,ts:Date.now()};
   const part={dernier:maxD(p.dernier,e.d)};
-  if(['Nouveau','Qualifié','En recherche'].includes(p.statut))part.statut='Biens proposés';
+  if(!p.statut||p.statut==='En recherche')part.statut='Bien proposé';
   await patch(pk,pid,part,{hist:e});toast('Noté dans l’historique de '+name(p));
   setTimeout(()=>{liveMatch();renderPBiens();renderHist()},80);
 })}
@@ -663,7 +684,7 @@ function addHist(form){return guard(async()=>{
   const part={dernier:maxD(p.dernier,e.d)};
   if(e.in)part.contactEntrant=maxD(p.contactEntrant,e.d);
   const rel=String(fd.get('rel')||'');if(rel!==(p.relance||''))part.relance=rel||null;
-  if(bien&&['Nouveau','Qualifié','En recherche','Biens proposés'].includes(p.statut))part.statut=t==='Visite'?'Visite effectuée':'Biens proposés';
+  if(bien&&(!p.statut||['En recherche','Bien proposé','Visite programmée'].includes(p.statut)))part.statut=t==='Visite'?'Visite effectuée':'Bien proposé';
   await patch(k,id,part,{hist:e});
   const pf=$('#pform');
   if(pf){for(const key of ['dernier','relance','contactEntrant','statut'])if(key in part){const el=$(`[name="${key}"]`,pf);if(el)el.value=part[key]||''}}
@@ -675,7 +696,7 @@ function delCur(){
   if(!cur.del){cur.del=true;btn.textContent='Confirmer la suppression';btn.classList.remove('ghost');setTimeout(()=>{const x=$(cur&&cur.type==='p'?'#delP':'#delB');if(cur&&cur.del&&x){cur.del=false;x.textContent='Supprimer';x.classList.add('ghost')}},4000);return}
   return guard(async()=>{await remove(cur.type==='p'?cur.k:'biens',cur.id);closeSheet();toast('Supprimé')});
 }
-const ANON={prenom:null,nom:null,tel:null,email:null,commentaires:null,revenus:null,hist:[],prefs:[],consent:null,consentDate:null,anon:true,qualif:'Inactif',relance:null};
+const ANON={prenom:null,nom:null,tel:null,email:null,commentaires:null,revenus:null,hist:[],okTel:false,okSms:false,okMail:false,consentDate:null,consentPreuve:null,anon:true,qualif:null,relance:null};
 function anonymize(k,id){return guard(async()=>{await patch(k,id,Object.assign({},ANON,{maj:today()}));if(cur&&cur.id===id)closeSheet();toast('Fiche anonymisée')})}
 let purgeArm='';
 function purge(k,id,btn){if(purgeArm!==k+id){purgeArm=k+id;btn.textContent='Confirmer';setTimeout(()=>{purgeArm=''},4000);return}purgeArm='';return guard(async()=>{await remove(k,id);toast('Fiche supprimée')})}
@@ -763,7 +784,7 @@ document.addEventListener('click',e=>{
     fbtn:()=>{const p=$('#fpanel'),open=p.hidden;p.hidden=!open;$('#fbtn').setAttribute('aria-expanded',String(open));if(open)vListPanel()},
     fadd:()=>{F[kind].extra.push({k:'',op:'contient',v:''});vListPanel()},
     fclear:()=>clearF(),fclear2:()=>clearF(),
-    copyCalls:()=>{const b=curBien();if(!b)return;const r=matchBien(b);copy(r.list.map(x=>[name(x.p),x.p.tel||x.p.email||'',x.p.qualif||'',x.m.pct+' %',LVL[x.m.lvl]].join(' — ')).join('\n'),'Liste d’appels copiée')},
+    copyCalls:()=>{const b=curBien();if(!b)return;const r=matchBien(b),ok=r.list.filter(x=>okAny(x.p));copy(ok.map(x=>[name(x.p),(x.p.okTel||x.p.okSms)?(x.p.tel||''):(x.p.email||''),okChan(x.p).join('/'),x.p.qualif||'',x.m.pct+' %',LVL[x.m.lvl]].join(' — ')).join('\n'),'Liste d’appels copiée')},
     copyMention:()=>copy(mentionText(),'Mention copiée')};
   if(id&&acts[id]){acts[id]();return}
   if(t.closest('[data-new]')){openP(kind,null);return}
@@ -801,8 +822,9 @@ document.addEventListener('change',e=>{
   if(t.dataset.ff&&t.tagName==='SELECT'){F[kind][t.dataset.ff]=t.value;vListBody();return}
   if(t.dataset.x!==undefined&&t.dataset.xp!=='v'){const c=F[kind].extra[+t.dataset.x];c[t.dataset.xp]=t.value;if(t.dataset.xp==='k'){c.op=['number','date'].includes((fieldsOf(SPEC[kind]).find(x=>x[0]===t.value)||[])[2])?'ge':'contient';c.v=''}vListPanel();vListBody();return}
   const pf=t.closest('#pform');
-  if(pf&&t.name==='urgence'&&URG2Q[t.value]){const cq=$('input[name=qualif]:checked',pf);if(!cq||cq.value!=='Inactif'){const r=$(`input[name=qualif][value="${URG2Q[t.value]}"]`,pf);if(r)r.checked=true}}
-  if(pf&&t.name==='statut'&&CLOSED[cur.k].includes(t.value)){const r=$('input[name=qualif][value="Inactif"]',pf);if(r)r.checked=true}
+  if(pf&&['okTel','okSms','okMail'].includes(t.name)&&t.checked){const d=$('[name=consentDate]',pf);if(d&&!d.value)d.value=today()}
+  if(pf&&t.name==='stop'&&t.checked)for(const n of ['okTel','okSms','okMail']){const c=$(`[name=${n}]`,pf);if(c)c.checked=false}
+  if(pf&&['okTel','okSms','okMail'].includes(t.name)&&t.checked){const s=$('[name=stop]',pf);if(s)s.checked=false}
   const bf=t.closest('#bform');
   if(bf&&t.name==='op'){const v=curBien();v.op=t.value;if(!(v.op==='Vente'?O.typesV:O.typesL).includes(v.type))v.type=null;bf.innerHTML=formHTML(bienSpec(v.op),v);liveMatch();return}
   if(bf){clearTimeout(liveT);liveT=setTimeout(liveMatch,120)}
@@ -816,8 +838,8 @@ async function sync(force){
   try{
     const r=await api('data',null,force||!REV?'':'&rev='+REV);
     if(!r.unchanged){
-      REV=r.rev;for(const c of ['location','vente','biens'])D[c]=r[c]||[];
-      S=Object.assign({},DEF_S,r.settings||{});USERS=r.users||{};
+      REV=r.rev;for(const c of ['location','vente','biens'])D[c]=r[c]||[];for(const c of KINDS)D[c].forEach(normP);
+      S=Object.assign({},DEF_S,r.settings||{});if(!inList('Nogent-sur-Seine',S.secteurs))S.secteurs=[...arr(S.secteurs),...NOGENT];USERS=r.users||{};
       for(const k in ready)ready[k]=true;
       note(r.unreadable?r.unreadable+' fiche(s) illisible(s) : la clé de chiffrement a-t-elle changé ?':'');
       refresh();

@@ -90,10 +90,10 @@ input[type=checkbox],input[type=radio]{width:auto;min-height:0}
   <nav class="tabs" aria-label="Rubriques"><div class="tin">
     <a href="#tableau" data-v="tableau">Tableau de bord</a>
     <a href="#location" data-v="location">Location <span class="ct" id="c-location"></span></a>
-    <a href="#vente" data-v="vente">Vente <span class="ct" id="c-vente"></span></a>
-    <a href="#biens" data-v="biens">Biens et matching <span class="ct" id="c-biens"></span></a>
+    <a href="#vente" data-v="vente">Acheteurs <span class="ct" id="c-vente"></span></a>
+    <a href="#biens" data-v="biens">Biens et prospects compatibles <span class="ct" id="c-biens"></span></a>
     <a href="#relances" data-v="relances">Relances <span class="ct alert" id="c-relances"></span></a>
-    <a href="#rgpd" data-v="rgpd">Données perso</a>
+    <a href="#rgpd" data-v="rgpd">⚙ Paramètres et confidentialité</a>
     <a href="#guide" data-v="guide">Guide</a>
   </div></nav>
 </header>
@@ -199,7 +199,7 @@ table.pt{width:100%;border-collapse:collapse;font-size:15px}
 .mt b{font-size:16px}
 </style>
 <section id="v-biens" class="view" hidden>
-  <h2 class="vt">Biens et matching</h2>
+  <h2 class="vt">Biens et prospects compatibles</h2>
   <p class="meta" style="margin-top:-6px;max-width:70ch">Renseigne un bien qui entre en portefeuille : les prospects compatibles sont classés automatiquement, avant même la diffusion sur les portails.</p>
   <div class="tools">
     <input id="qb" type="search" placeholder="Rechercher un bien…" aria-label="Rechercher un bien">
@@ -243,164 +243,120 @@ table.pt{width:100%;border-collapse:collapse;font-size:15px}
 <section id="v-rgpd" class="view" hidden></section>
 <style>
 .adv{margin-top:4px}.adv>summary{cursor:pointer;font-weight:700;padding:12px 0;color:var(--goldInk)}.adv>.rgpd{margin-top:6px}
+.more{margin-top:6px}.more>summary{cursor:pointer;font-weight:700;padding:12px 0;color:var(--goldInk)}
 .guide p,.guide li{font-size:15px}.guide ul,.guide ol{padding-left:22px;margin:8px 0}.guide li{margin:4px 0}.guide .pt tbody tr{cursor:default}.guide .pt tbody tr:hover{background:none}.guide h3{margin-top:0}
 </style>
 <section id="v-guide" class="view" hidden>
 <h2 class="vt">Guide d’utilisation</h2>
 <div class="rgpd guide">
-<section class="panelc"><p>Le CRM Prospects sert à suivre les personnes qui cherchent à louer ou à acheter un bien, et à savoir qui appeler dès qu'un bien entre en portefeuille.</p></section>
+<section class="panelc"><p>Le CRM Prospects sert à garder la liste des personnes qui cherchent à louer ou à acheter, et à savoir qui appeler dès qu'un bien entre en portefeuille. Une nouvelle fiche se crée en moins d'une minute ; le reste se complète au fil des échanges.</p></section>
 <section class="panelc"><h3>Accès</h3>
 <p>Seuls certains comptes voient l'onglet <strong>Prospects</strong> dans la barre du haut d'AD'Hub.</p>
 <ul>
-<li><strong>Qui le voit :</strong> pour l'instant, le compte admin de Kader et celui de Laetitia. Les autres comptes AD'Hub ne voient pas l'onglet, et la page leur est refusée.</li>
-<li><strong>Connexion :</strong> la même que pour AD'Hub (adresse, mot de passe, code reçu par e-mail). Il n'y a pas de deuxième mot de passe.</li>
-<li><strong>Revenir à AD'Hub :</strong> bouton « ← AD'Hub » en haut à droite.</li>
-<li><strong>Se déconnecter :</strong> le lien « Se déconnecter » ferme aussi la session AD'Hub.</li>
-<li><strong>Ajouter quelqu'un :</strong> le demander à l'administrateur. L'accès se règle par adresse e-mail du compte AD'Hub, avec un rôle.</li>
-</ul>
-<div class="scroll"><table class="pt">
-<thead>
-<tr>
-<th>Rôle</th>
-<th>Ce qu'il peut faire</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Lecteur</td>
-<td>Consulter les fiches et les biens, sans rien modifier</td>
-</tr>
-<tr>
-<td>Contributeur</td>
-<td>Créer et modifier les fiches, l'historique et les biens</td>
-</tr>
-<tr>
-<td>Éditeur</td>
-<td>En plus : paramètres, anonymisation, purge, journal des actions</td>
-</tr>
-</tbody>
-</table></div></section>
+<li><strong>Connexion :</strong> la même que pour AD'Hub (adresse, mot de passe, code reçu par e-mail). Pas de deuxième mot de passe.</li>
+<li><strong>Revenir à AD'Hub :</strong> bouton « ← AD'Hub » en haut à droite. « Se déconnecter » ferme aussi la session AD'Hub.</li>
+<li><strong>Ajouter quelqu'un :</strong> le demander à l'administrateur. L'accès se règle par adresse e-mail du compte AD'Hub.</li>
+</ul></section>
 <section class="panelc"><h3>Tableau de bord</h3>
-<p>C'est la page d'accueil du CRM : elle dit en un coup d'œil où en est le portefeuille et ce qu'il faut faire aujourd'hui.</p>
+<p>La page d'accueil répond à quatre questions :</p>
 <ul>
-<li><strong>Prospects en cours :</strong> tous ceux qui cherchent encore (location et vente).</li>
-<li><strong>Prêts tout de suite :</strong> parmi eux, les « chauds », qui ont un projet immédiat.</li>
-<li><strong>Relances à faire :</strong> relances prévues aujourd'hui ou déjà passées. La tuile devient rouge s'il y en a.</li>
-<li><strong>Biens en portefeuille :</strong> biens disponibles ou sous option, dont ceux réservés au réseau (pas encore sur les portails).</li>
-<li><strong>Fiches trop anciennes :</strong> fiches sans contact depuis plus de 3 ans, à supprimer (voir la partie Données perso).</li>
+<li><strong>Prospects location</strong> et <strong>Prospects acheteurs</strong> : combien de recherches sont en cours, dont combien d'urgentes.</li>
+<li><strong>Relances à effectuer</strong> : les personnes à rappeler aujourd'hui ou en retard.</li>
+<li><strong>Visites programmées</strong> : les prospects dont le suivi est sur « Visite programmée ».</li>
 </ul>
-<p>En dessous : la répartition des prospects par qualification, les relances les plus anciennes (cliquer une ligne ouvre la fiche), les budgets recherchés, les secteurs et types de bien les plus demandés, et l'origine des contacts (Leboncoin, SeLoger, recommandation…).</p></section>
-<section class="panelc"><h3>Fiches prospects (Location et Vente)</h3>
-<p>Chaque personne qui cherche un bien a une fiche, dans l'onglet <strong>Location</strong> ou <strong>Vente</strong> selon son projet.</p>
-<p><strong>Créer une fiche :</strong> bouton « + Ajouter un prospect ». Il faut au moins un nom ou un prénom. La fiche est rangée en rubriques :</p>
+<p>En dessous : la répartition des recherches par délai, la liste des relances et le bouton pour saisir un nouveau bien. Les statistiques détaillées (budgets, secteurs, types de bien, origine des contacts) sont repliées en bas de page.</p></section>
+<section class="panelc"><h3>Ajouter un prospect en moins d'une minute</h3>
+<p>Onglet <strong>Location</strong> ou <strong>Acheteurs</strong>, bouton « + Nouveau prospect ». Seule la partie « L'essentiel » est affichée :</p>
 <ol>
-<li><strong>Identité et contact :</strong> prénom, nom, téléphone, e-mail, date d'entrée, origine du contact.</li>
-<li><strong>Projet :</strong> budget (mensuel charges comprises en location, frais inclus en vente), urgence, types de bien, secteurs recherchés et secteurs acceptés, surface et chambres minimum. En vente : apport, financement, démarches bancaires, achat conditionné à une vente, objectif, travaux acceptés, rendement minimum pour un investisseur.</li>
-<li><strong>Dossier locatif</strong> (location) : garant ou Visale, état du dossier. Aucune pièce justificative n'est stockée ici.</li>
-<li><strong>Critères :</strong> souhaités (améliorent le score) et impératifs (un bien qui ne les a pas est écarté).</li>
-<li><strong>Qualification et suivi :</strong> qualification, statut, dernier échange, prochaine relance, commentaires.</li>
-<li><strong>Contact et données perso :</strong> préférences de contact, consentement, « Ne plus contacter ».</li>
+<li>Prénom, nom et téléphone (un nom ou un téléphone suffit).</li>
+<li>Budget, secteurs recherchés, types de bien.</li>
+<li><strong>Quand souhaite-t-il louer ou acheter ?</strong></li>
+<li><strong>Où en sommes-nous avec ce prospect ?</strong> (« En recherche » par défaut)</li>
 </ol>
+<p>Puis « Enregistrer ». Tout le reste (e-mail, origine, critères détaillés, financement, dossier, commentaires, autorisation de contact) est dans « Compléter la fiche (facultatif) », à remplir plus tard.</p>
 <div class="scroll"><table class="pt">
 <thead>
 <tr>
-<th>Qualification</th>
+<th>Délai de recherche</th>
 <th>Signification</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Chaud</td>
-<td>Projet immédiat, prêt à louer ou acheter</td>
+<td>Urgent</td>
+<td>Immédiatement ou sous un mois</td>
 </tr>
 <tr>
-<td>Tiède</td>
-<td>Projet entre 1 et 3 mois</td>
+<td>Court terme</td>
+<td>Entre 1 et 3 mois</td>
 </tr>
 <tr>
-<td>À suivre</td>
-<td>Projet entre 3 et 6 mois</td>
+<td>Moyen terme</td>
+<td>Entre 3 et 6 mois</td>
 </tr>
 <tr>
 <td>Long terme</td>
-<td>Projet à plus de 6 mois</td>
+<td>Dans plus de 6 mois</td>
 </tr>
 <tr>
-<td>Inactif</td>
-<td>Abandonné, conclu ailleurs ou terminé</td>
+<td>Non défini</td>
+<td>Pas encore de date précise</td>
 </tr>
 </tbody>
 </table></div>
-<p>Dans la liste, la durée du projet s'affiche sous chaque qualification.</p>
-<p><strong>Retrouver une fiche :</strong> la barre de recherche cherche dans toute la fiche, historique compris. Les pastilles de couleur filtrent par qualification. Le bouton Filtres permet de trier par statut, type, secteur, budget, origine, urgence, état du dossier ou date de relance, et d'ajouter un critère sur n'importe quelle information de la fiche. Les fiches inactives sont masquées par défaut.</p>
-<p><strong>Doublons :</strong> si le même téléphone ou le même e-mail existe déjà (y compris dans l'autre onglet), la fiche affiche « Doublon ? ». Le filtre « Doublons potentiels » les liste tous.</p>
-<p><strong>Travail à plusieurs :</strong> les données se mettent à jour toutes les 30 secondes. Si un collègue a modifié la même fiche entre-temps, l'outil le signale et recharge la fiche au lieu d'écraser son travail.</p></section>
-<section class="panelc"><h3>Historique et relances</h3>
-<p>Chaque échange avec un prospect se note dans sa fiche, et la prochaine relance se programme au même endroit.</p>
-<p><strong>Noter un échange :</strong> ouvrir la fiche, onglet <strong>Historique</strong>. Choisir le type (appel, SMS, e-mail, rendez-vous, visite, bien proposé, note), la date, écrire ce qui s'est dit, indiquer la prochaine relance, puis « Ajouter à l'historique ».</p>
-<p><strong>L'onglet Relances</strong> regroupe tous les prospects actifs à rappeler, dans cet ordre :</p>
-<ol>
-<li>En retard</li>
-<li>Aujourd'hui</li>
-<li>Les 7 prochains jours</li>
-<li>Plus tard</li>
-<li>Prospects chauds ou tièdes sans relance prévue (à programmer)</li>
-</ol>
-<p>Cliquer une ligne ouvre directement l'historique pour noter l'appel. Les personnes en « Ne plus contacter » n'apparaissent jamais dans les relances.</p></section>
-<section class="panelc"><h3>Biens et matching</h3>
-<p>Quand un bien entre en portefeuille, on le saisit et l'outil donne aussitôt la liste des prospects à appeler, du plus compatible au moins compatible.</p>
-<p><strong>Saisir un bien :</strong> onglet <strong>Biens et matching</strong>, bouton « + Nouveau bien ». Indiquer location ou vente, la référence, le type, le secteur, la surface, les chambres, l'état, la date de disponibilité, le prix (loyer charges comprises ou prix FAI), les équipements, et s'il est réservé au réseau ou déjà diffusé sur les portails. Plus le bien est renseigné, plus le classement est juste.</p>
-<p><strong>Lire le résultat :</strong> en ouvrant le bien, chaque prospect compatible a un pourcentage et un niveau (Très compatible, Compatible, À étudier), puis des pastilles par critère :</p>
 <div class="scroll"><table class="pt">
 <thead>
 <tr>
-<th>Pastille</th>
-<th>Signification</th>
+<th>Où en sommes-nous ?</th>
+<th>Effet</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>✓</td>
-<td>Critère respecté</td>
+<td>En recherche, Bien proposé, Visite programmée, Visite effectuée, Dossier ou offre en cours</td>
+<td>Recherche en cours : la personne reste dans les listes, relances et rapprochements</td>
 </tr>
 <tr>
-<td>≈</td>
-<td>Partiellement (budget dépassé de 5 % au plus, secteur accepté, une pièce de plus…)</td>
-</tr>
-<tr>
-<td>✕</td>
-<td>Non respecté</td>
-</tr>
-<tr>
-<td>?</td>
-<td>Information manquante sur le bien ou le prospect</td>
+<td>Projet concrétisé avec nous, Projet concrétisé ailleurs, Recherche abandonnée</td>
+<td>Recherche terminée : la fiche est masquée des listes (le filtre « Statut » permet de la retrouver)</td>
 </tr>
 </tbody>
 </table></div>
-<p>Une pastille au cadre épais est un critère impératif. Un prospect qui ne respecte pas un critère impératif (budget, secteur, type, surface, chambres…) est rangé dans « Écartés », avec la raison. En vente, le budget est comparé au prix augmenté des frais d'acquisition (8 % par défaut, réglable).</p>
-<p><strong>À égalité de compatibilité,</strong> l'outil met en haut les prospects les plus chauds et les plus prêts (dossier locatif complet, garant, offre de prêt, achat comptant).</p>
-<p><strong>Appeler :</strong> « Copier la liste d'appels » copie nom, téléphone, qualification et score de chaque prospect, à coller où l'on veut. Après l'appel, « Marquer comme proposé » note le bien dans l'historique du prospect, pour ne pas le reproposer.</p>
-<p>Dans l'autre sens, l'onglet <strong>Biens compatibles</strong> d'une fiche prospect liste les biens qui lui correspondent, et la colonne « Biens » de la liste en donne le nombre.</p></section>
-<section class="panelc"><h3>Données perso (RGPD)</h3>
-<p>Oui, une base minimale est obligatoire dès qu'on garde le nom et le téléphone de particuliers. L'onglet <strong>Données perso</strong> montre les trois choses que la loi demande :</p>
+<p><strong>Retrouver une fiche :</strong> la recherche lit toute la fiche, historique compris. Les pastilles filtrent par délai ; le bouton Filtres trie par statut, type, secteur, budget, origine ou date de relance. Une fiche affiche « Doublon ? » si le même téléphone ou e-mail existe déjà.</p></section>
+<section class="panelc"><h3>Autorisation de contact</h3>
+<p>Dans « Compléter la fiche », la partie <strong>Autorisation de contact</strong> comporte quatre cases : accepte de recevoir nos nouvelles offres par téléphone, par SMS, par e-mail, ou <strong>Ne plus contacter</strong>.</p>
+<ul>
+<li>En cochant une case, la date de l'accord se remplit toute seule. Indiquer la preuve (accord oral lors d'un appel, SMS reçu, e-mail reçu, formulaire signé).</li>
+<li>Une personne sans autorisation porte l'étiquette « Sans autorisation de contact » et n'est <strong>pas reprise dans la liste d'appels</strong> d'un bien.</li>
+<li>« Ne plus contacter » la retire des relances et des rapprochements avec les biens.</li>
+</ul></section>
+<section class="panelc"><h3>Historique et relances</h3>
+<p>Ouvrir la fiche, onglet <strong>Historique</strong> : choisir le type d'échange (appel, SMS, e-mail, rendez-vous, visite, note), écrire ce qui s'est dit, fixer la prochaine relance, puis « Ajouter à l'historique ».</p>
+<p>L'onglet <strong>Relances</strong> liste les personnes à rappeler : en retard, aujourd'hui, 7 prochains jours, plus tard, puis les recherches urgentes ou court terme sans relance prévue. Cliquer une ligne ouvre l'historique pour noter l'appel.</p></section>
+<section class="panelc"><h3>Biens et prospects compatibles</h3>
+<p>Quand un bien entre en portefeuille, onglet <strong>Biens et prospects compatibles</strong>, bouton « + Nouveau bien ». Indiquer location ou vente, le type, le secteur, la surface, le prix et les équipements : la liste des prospects compatibles apparaît aussitôt à droite.</p>
+<ul>
+<li>Chaque prospect a un pourcentage et un niveau (Très compatible, Compatible, À étudier), puis des pastilles par critère : ✓ respecté, ≈ partiel, ✕ non respecté, ? information manquante.</li>
+<li>Ceux qui ne respectent pas un critère impératif (budget, secteur, type…) sont rangés dans « Écartés », avec la raison.</li>
+<li>En vente, le budget est comparé au prix augmenté des frais d'acquisition. Le taux est réglable <strong>sur chaque bien</strong> (champ « Frais d'acquisition estimés »), sinon c'est le taux par défaut (8 %).</li>
+<li>« Copier la liste d'appels » copie le nom, le téléphone (ou l'e-mail), les canaux acceptés et le score des personnes qui ont donné leur accord. Après l'appel, « Marquer comme proposé » le note dans leur historique.</li>
+</ul></section>
+<section class="panelc"><h3>Paramètres et confidentialité</h3>
+<p>Le RGPD s'applique dès qu'on garde des noms et téléphones de particuliers. L'onglet <strong>⚙ Paramètres et confidentialité</strong> regroupe ce qu'il demande :</p>
 <ol>
-<li><strong>Prévenir la personne</strong> que ses coordonnées sont gardées pour lui proposer des biens. Un texte prêt à envoyer (SMS ou e-mail) se copie en un clic.</li>
-<li><strong>Ne pas garder une fiche plus de 3 ans</strong> après le dernier contact. L'outil liste les fiches arrivées au bout : les supprimer, ou les « anonymiser » (on efface le nom et les coordonnées, on garde seulement ce que la personne cherchait, pour les statistiques).</li>
-<li><strong>Ne plus appeler ceux qui l'ont demandé</strong> : cocher « Ne plus contacter » sur la fiche. La personne disparaît des relances et des propositions de biens.</li>
+<li><strong>Prévenir la personne</strong> : texte prêt à envoyer par SMS ou e-mail, à copier en un clic.</li>
+<li><strong>Ne pas garder une fiche plus de 3 ans</strong> après le dernier contact : l'outil liste les fiches arrivées au bout (« à supprimer ou à actualiser »). Les supprimer, ou les anonymiser.</li>
+<li><strong>Respecter les autorisations de contact</strong> et la liste des personnes à ne plus contacter.</li>
 </ol>
-<p>Le reste est replié sous « Réglages et options avancées » : durée de conservation, frais d'acquisition (8 %), secteurs proposés à la saisie, comptes autorisés, journal des actions, export des données (JSON ou CSV pour Excel). Sur une fiche, « Exporter » donne ses données à la personne qui les demande.</p></section>
-<section class="panelc"><h3>Sécurité des données</h3>
-<p>Les fiches sont enregistrées chiffrées dans la base : même quelqu'un qui récupérerait la base ne pourrait pas lire les noms, téléphones ou commentaires. La clé qui permet de les relire est gardée à part sur le serveur et sauvegardée par l'administrateur. Elle ne doit jamais être collée dans une discussion ou un e-mail.</p></section>
+<p>On y règle aussi la durée de conservation, les frais d'acquisition par défaut et les secteurs proposés à la saisie (Troyes et agglomération, Nogent-sur-Seine et alentours…). Comptes autorisés, export des données (JSON, CSV pour Excel) et journal des actions sont repliés dans « Réglages et options avancées ».</p>
+<p>Les fiches sont enregistrées chiffrées : même quelqu'un qui récupérerait la base ne pourrait pas les lire.</p></section>
 <section class="panelc"><h3>Routine conseillée</h3>
-<p><strong>Chaque matin :</strong></p>
-<ol>
-<li>Ouvrir l'onglet <strong>Relances</strong> et traiter « En retard » puis « Aujourd'hui ».</li>
-<li>Après chaque appel, noter l'échange dans l'historique et fixer la prochaine relance.</li>
-<li>Mettre à jour la qualification si le projet a avancé ou s'est refroidi.</li>
-</ol>
-<p><strong>Quand un nouveau contact arrive :</strong> créer sa fiche tout de suite, avec au moins le téléphone, le budget, les secteurs, les types de bien et la qualification. Lui envoyer le texte d'information (onglet Données perso).</p>
-<p><strong>Quand un bien entre en portefeuille :</strong> le saisir dans Biens et matching, appeler les prospects « Très compatible » en commençant par les chauds, puis « Marquer comme proposé ».</p>
-<p><strong>Une fois par mois :</strong> onglet Données perso, traiter les fiches dont la durée de conservation arrive à échéance, et faire un export JSON de sauvegarde.</p></section>
+<ul>
+<li><strong>Chaque matin :</strong> onglet Relances, traiter « En retard » puis « Aujourd'hui ». Noter chaque appel dans l'historique et fixer la prochaine relance.</li>
+<li><strong>Nouveau contact :</strong> créer sa fiche tout de suite avec l'essentiel, lui envoyer le texte d'information, cocher son autorisation de contact.</li>
+<li><strong>Nouveau bien :</strong> le saisir, appeler les « Très compatible » en commençant par les urgents, puis « Marquer comme proposé ».</li>
+<li><strong>Une fois par mois :</strong> traiter les fiches à supprimer ou à actualiser, et faire un export de sauvegarde.</li>
+</ul></section>
 </div></section>
 </main>
 
