@@ -13,6 +13,7 @@ require_once __DIR__ . '/ui.php';
 require_once __DIR__ . '/retours.php';
 require_once __DIR__ . '/onedrive_reserve.php';
 require_once __DIR__ . '/patrimoine.php';
+require_once __DIR__ . '/prospects.php';
 
 $navUser     = current_user();
 $navProjects = get_visible_projects();
@@ -143,6 +144,12 @@ $assetV = @filemtime(__DIR__ . '/../assets/adhub.css') ?: 1;
       <?php if (voit_patrimoine()): ?>
         <a href="/pages/patrimoine.php" class="<?= $navPage === 'patrimoine' ? 'active' : '' ?>">
           <?= icon('pie', 16) ?> Patrimoine
+        </a>
+      <?php endif; ?>
+
+      <?php if (voit_prospects()): ?>
+        <a href="/prospects/" title="CRM prospects immobiliers" aria-label="Prospects">
+          <?= icon('users', 16) ?> <span class="hub-nav-label">Prospects</span>
         </a>
       <?php endif; ?>
 
