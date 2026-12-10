@@ -27,6 +27,7 @@ require_once __DIR__ . '/../config/db.php';
 const PROSPECTS_ACCES = [
     'ryad.haddad10@gmail.com'  => 'editeur',  // compte admin (Direction) de Kader
     'laetitia.mdb@outlook.com' => 'editeur',  // Laetitia Mastrantuono
+    'scihoteldieu@gmail.com'   => 'editeur',  // Arnaud Duvivier
 ];
 
 /** Compte ADHUB connecté + rôle CRM, ou null s'il n'a pas accès au CRM. */
