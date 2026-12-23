@@ -243,7 +243,7 @@ function pennylane_suggerer(string $nomPennylane, array $projets): ?int
             $meilleur = (int) $p['id'];
         }
     }
-    // Plusieurs sociétés portent tous les mots du nom (« JAURES » : SCI JAURES et SAS JAURES / CHEZ COME) :
+    // Plusieurs sociétés portent tous les mots du nom :
     // on laisse choisir plutôt que de deviner.
     $complets = 0;
     foreach ($projets as $p) {
