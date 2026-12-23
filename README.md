@@ -406,7 +406,7 @@ dans **Administration → Import Pennylane** (migration `013_pennylane.sql`).
 - Chaque ligne est reconnue par son identifiant Pennylane : réimporter un export plus récent met à
   jour sans doublon. Le script SQL généré avec l'export peut aussi être passé dans phpMyAdmin.
 - Chaque société Pennylane est reliée à une société ADHUB. Les noms évidents le sont d'office ;
-  les noms ambigus (ex. « JAURES » : SCI ou SAS) restent à choisir sur la page d'import.
+  les noms ambigus restent à choisir sur la page d'import.
 - Une société reliée gagne un onglet **Comptabilité** : fournisseurs à payer (dont échus), achats HT,
   flux bancaires, opérations à justifier, principaux fournisseurs, factures ouvertes.
   La vue d'ensemble affiche le total à payer et les sociétés avec des factures échues.

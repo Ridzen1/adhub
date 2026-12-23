@@ -1,4 +1,4 @@
--- 1. Ajout des 9 sociétés manquantes identifiées dans l'organigramme
+-- 1. Ajout des 8 sociétés manquantes identifiées dans l'organigramme
 INSERT INTO projects (name, project_type_id)
 SELECT s.nom, (SELECT id FROM project_types WHERE code = s.type_code)
 FROM (
@@ -10,14 +10,14 @@ FROM (
   UNION ALL SELECT 'SCI LE VALENTINO', 'restauration_murs'
   UNION ALL SELECT 'SCI LEOPOLD', 'restauration_murs'
   UNION ALL SELECT 'SCI DTL', 'restauration_murs'
-  UNION ALL SELECT 'SCI JAURES', 'restauration_murs'
+  -- 'SCI JAURES' retirée (2026-12) : cette société n'existe pas (migration 032).
 ) s
 WHERE NOT EXISTS (
   SELECT 1 FROM projects p WHERE UPPER(p.name) = UPPER(s.nom)
 );
 
 -- 2. Clarification des noms existants
--- L'organigramme distingue la SAS et la SCI Jaurès, et précise les statuts.
+-- Précise les statuts (la « SCI Jaurès » d'un ancien organigramme n'existe pas).
 UPDATE projects SET name = 'SAS JAURES / CHEZ COME' WHERE name = 'JAURES';
 UPDATE projects SET name = 'SAS DLM' WHERE name = 'DLM';
 UPDATE projects SET name = 'SCI GENERAL DE GAULLE' WHERE name = 'DU GENERAL DE GAULLE';
@@ -39,7 +39,7 @@ WHERE p.name IN ('SCI CAPILOC', 'SCI DES PONTS');
 UPDATE projects p
 JOIN project_types pt ON pt.id = p.project_type_id
 SET p.solde_bancaire = 35800.00, p.solde_maj_le = CURDATE()
-WHERE p.name IN ('SAS LE VALENTINO', 'SCI LE VALENTINO', 'SCI LEOPOLD', 'SCI DTL', 'SCI JAURES');
+WHERE p.name IN ('SAS LE VALENTINO', 'SCI LE VALENTINO', 'SCI LEOPOLD', 'SCI DTL');
 
 -- Ajout de données financières mensuelles fictives (Revenus / Charges)
 INSERT INTO financial_entries (project_id, period_date, revenus, charges)
