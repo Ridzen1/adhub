@@ -5,6 +5,7 @@
  * N'affiche ni le jeton ni le nom des locataires.
  */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit; } // script de test : ligne de commande uniquement
 
 $config = require (getenv('QALIMO_CONFIG') ?: __DIR__ . '/../../config/qalimo.local.php');
 $token = trim((string) ($config['token'] ?? ''));

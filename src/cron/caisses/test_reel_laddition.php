@@ -10,6 +10,7 @@
  * La réponse brute est enregistrée dans test_reel_reponse.json : à garder pour toi.
  */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit; } // script de test : ligne de commande uniquement
 require __DIR__ . '/laddition_sync.php'; // fonctions + config, sans lancer la synchro
 
 $day   = $argv[1] ?? date('Y-m-d', strtotime('-1 day'));

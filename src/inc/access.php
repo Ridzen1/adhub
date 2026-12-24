@@ -23,6 +23,37 @@ function start_session_once(): void
         ]);
         session_start();
     }
+    refuser_post_autre_site();
+}
+
+/**
+ * Protection anti-falsification (CSRF) commune à tout le site : un formulaire envoyé
+ * (POST) depuis un autre site est refusé. Les navigateurs indiquent toujours l'origine
+ * d'un envoi de formulaire (en-tête Origin, à défaut Referer) ; si elle ne correspond pas
+ * à l'adresse d'ADHUB, rien n'est enregistré. Complète les jetons csrf_champ() déjà
+ * présents sur certains formulaires.
+ */
+function refuser_post_autre_site(): void
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        return;
+    }
+    $source = (string) ($_SERVER['HTTP_ORIGIN'] ?? '');
+    if ($source === '') {
+        $source = (string) ($_SERVER['HTTP_REFERER'] ?? '');
+    }
+    if ($source === '') {
+        return; // navigateur très ancien ou en-têtes retirés : on laisse passer
+    }
+    $hote = parse_url($source, PHP_URL_HOST);
+    $port = parse_url($source, PHP_URL_PORT);
+    $origine = $hote ? strtolower($hote . ($port ? ':' . $port : '')) : 'null';
+    $attendu = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+    if ($attendu === '' || $origine === $attendu) {
+        return;
+    }
+    http_response_code(403);
+    exit('Envoi refusé : le formulaire ne vient pas du site ADHUB.');
 }
 
 /**
@@ -57,6 +88,39 @@ function ouvrir_session(array $user): void
     $_SESSION['user_name']    = $user['name'];
     $_SESSION['role_code']    = $user['role_code'];
     $_SESSION['totp_enabled'] = !empty($user['totp_enabled']);
+    $_SESSION['mdp_empreinte'] = session_empreinte_mdp((string) ($user['password_hash'] ?? ''));
+}
+
+/** Empreinte du mot de passe gardée en session : un changement de mot de passe ferme les autres sessions. */
+function session_empreinte_mdp(string $passwordHash): string
+{
+    return hash('sha256', 'adhub-session|' . $passwordHash);
+}
+
+/**
+ * Relit le compte en base une fois par page : un compte désactivé, ou dont le mot de
+ * passe a changé (oubli, changement, retrait par la direction), est déconnecté aussitôt ;
+ * un changement de rôle s'applique tout de suite.
+ */
+function session_toujours_valide(): bool
+{
+    $stmt = get_db()->prepare(
+        "SELECT u.name, u.is_active, u.password_hash, r.code AS role_code
+         FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = :id"
+    );
+    $stmt->execute(['id' => (int) $_SESSION['user_id']]);
+    $u = $stmt->fetch();
+    if (!$u || !$u['is_active']) {
+        return false;
+    }
+    $empreinte = session_empreinte_mdp((string) $u['password_hash']);
+    if (isset($_SESSION['mdp_empreinte']) && !hash_equals($_SESSION['mdp_empreinte'], $empreinte)) {
+        return false;
+    }
+    $_SESSION['mdp_empreinte'] = $empreinte; // sessions ouvertes avant cette vérification
+    $_SESSION['user_name'] = $u['name'];
+    $_SESSION['role_code'] = $u['role_code'];
+    return true;
 }
 
 /**
@@ -86,6 +150,14 @@ function current_user(): ?array
     start_session_once();
     if (empty($_SESSION['user_id'])) {
         return null;
+    }
+    static $verifiee = null;
+    if ($verifiee !== $_SESSION['user_id']) {
+        if (!session_toujours_valide()) {
+            $_SESSION = []; // déconnecté : la prochaine page renvoie vers la connexion
+            return null;
+        }
+        $verifiee = $_SESSION['user_id'];
     }
     return [
         'id'        => (int) $_SESSION['user_id'],
@@ -301,8 +373,13 @@ function set_user_active(int $userId, bool $active): void
 
 function update_password(int $userId, string $newPassword): void
 {
+    $hash = password_hash($newPassword, PASSWORD_DEFAULT);
     $stmt = get_db()->prepare("UPDATE users SET password_hash = :h WHERE id = :id");
-    $stmt->execute(['h' => password_hash($newPassword, PASSWORD_DEFAULT), 'id' => $userId]);
+    $stmt->execute(['h' => $hash, 'id' => $userId]);
+    // Son propre changement (Mon compte) ne déconnecte pas la session en cours, seulement les autres
+    if (session_status() === PHP_SESSION_ACTIVE && (int) ($_SESSION['user_id'] ?? 0) === $userId) {
+        $_SESSION['mdp_empreinte'] = session_empreinte_mdp($hash);
+    }
 }
 
 /** Modifie le nom et l'e-mail d'un compte (par la direction). */

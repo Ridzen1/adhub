@@ -6,6 +6,7 @@
  * N'affiche ni mot de passe ni cookie. Se déconnecte à la fin.
  */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit; } // script de test : ligne de commande uniquement
 require __DIR__ . '/popina_sync.php'; // fonctions + config, sans lancer la synchro
 
 $day = $argv[1] ?? date('Y-m-d', strtotime('-1 day'));

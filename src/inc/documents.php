@@ -70,7 +70,12 @@ function delete_category(int $id, int $projectId): void
 {
     $pdo = get_db();
     // On purge d'abord les logs liés, sinon la contrainte de clé étrangère bloque.
-    $pdo->prepare("DELETE FROM document_access_log WHERE category_id = :id")->execute(['id' => $id]);
+    // Seulement si la catégorie appartient bien à cette société (sinon on effaçait le journal d'une autre)
+    $pdo->prepare(
+        "DELETE dal FROM document_access_log dal
+         JOIN document_categories dc ON dc.id = dal.category_id
+         WHERE dal.category_id = :id AND dc.project_id = :pid"
+    )->execute(['id' => $id, 'pid' => $projectId]);
 
     $stmt = $pdo->prepare("DELETE FROM document_categories WHERE id = :id AND project_id = :pid");
     $stmt->execute(['id' => $id, 'pid' => $projectId]);
