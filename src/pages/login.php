@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../inc/access.php';
 require_once __DIR__ . '/../inc/double_auth.php';
 require_once __DIR__ . '/../inc/ui.php';
+require_once __DIR__ . '/../inc/connexion_limite.php';
 
 $error = null;
 
@@ -14,7 +15,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email    = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
 
-    $user = verifier_identifiants($email, $password);
+    // Frein aux essais en rafale : vérifié AVANT le mot de passe, pour ne rien révéler pendant la pause
+    $attenteMin = connexion_attente_minutes($email);
+    $user = $attenteMin > 0 ? null : verifier_identifiants($email, $password);
+    if ($attenteMin === 0) {
+        $user === null ? connexion_noter_echec($email) : connexion_noter_reussite($email);
+    }
 
     if ($user !== null && (!double_auth_requise($user) || appareil_de_confiance($user))) {
         // Appareil de confiance (code déjà saisi ici il y a moins de 30 jours),
@@ -43,6 +49,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: /pages/login_2fa.php');
             exit;
         }
+    } elseif ($attenteMin > 0) {
+        $error = "Trop de tentatives de connexion. Réessayez dans $attenteMin minute" . ($attenteMin > 1 ? 's' : '') . ".";
     } else {
         // Message volontairement vague : ne pas révéler si l'email existe.
         $error = "Identifiants incorrects.";
