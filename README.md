@@ -540,3 +540,20 @@ Migration : `database/022_comptes_lecture_seule.sql` (relançable sans doublon).
 
 - Connecteur API Popina officiel (une clé par établissement).
 - Déploiement sur l'hébergement.
+
+## Patrimoine personnel d'Arnaud (vue « façon Finary »)
+
+Page Patrimoine (accès réservé) : patrimoine net = ses actifs en propre + sa part des sociétés
+(trésorerie + immobilier net) − ses dettes personnelles, avec répartition, courbe d'évolution
+et performance de ses placements. Ses actifs se saisissent dans Patrimoine → Gérer ses actifs
+(bourse, assurance-vie, crypto, comptes, immobilier perso, métaux, montres, dettes).
+
+1. Passer la migration `database/033_patrimoine_personnel.sql` dans phpMyAdmin.
+2. Tâche cron (cours crypto CoinGecko, puis photo du jour pour la courbe) :
+
+```
+15 7 * * * /usr/local/bin/php ~/adhub.fr/cron/patrimoine/patrimoine_photo.php >/dev/null 2>&1
+```
+
+`php cron/patrimoine/patrimoine_photo.php --test` affiche la synthèse sans rien écrire.
+La page met aussi à jour la photo du jour à chaque visite.
