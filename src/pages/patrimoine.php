@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../inc/access.php';
 require_once __DIR__ . '/../inc/pennylane.php';
 require_once __DIR__ . '/../inc/patrimoine.php';
+require_once __DIR__ . '/../inc/patrimoine_perso.php';
 require_once __DIR__ . '/../inc/ui.php';
 require_login();
 
@@ -24,6 +25,17 @@ $famille = in_array($_GET['famille'] ?? '', ['sci', 'restaurants', 'mdb', 'holdi
 $racine = patrimoine_personne_id();
 $toutes = $racine ? patrimoine_lignes($racine, $annee) : [];
 $lignes = patrimoine_filtrer($toutes, $seuil, $famille);
+
+// Vue « façon Finary » : patrimoine net (actifs perso + part des sociétés), répartition, évolution
+$persoPret = patrimoine_perso_pret();
+$synthese  = $persoPret ? patrimoine_synthese() : null;
+if ($synthese) {
+    patrimoine_photo_du_jour($synthese);
+}
+$periodesCourbe = ['3m' => ['3 mois', '-3 months'], '1a' => ['1 an', '-1 year'], 'tout' => ['Tout', null]];
+$periodeCourbe  = isset($periodesCourbe[$_GET['courbe'] ?? '']) ? $_GET['courbe'] : '1a';
+$photos = $persoPret ? patrimoine_photos($periodesCourbe[$periodeCourbe][1] ? date('Y-m-d', strtotime($periodesCourbe[$periodeCourbe][1])) : null) : [];
+$varCourbe = count($photos) >= 2 ? (float) end($photos)['net'] - (float) $photos[0]['net'] : null;
 
 $noms = [];
 foreach (get_db()->query("SELECT id, name FROM projects")->fetchAll() as $p) {
@@ -89,9 +101,120 @@ require __DIR__ . '/../inc/layout_header.php';
     "Patrimoine d'Arnaud Duvivier",
     count($lignes) . ' société' . (count($lignes) > 1 ? 's' : '') . ' détenue' . (count($lignes) > 1 ? 's' : '')
         . ' · parts réelles calculées d\'après les liens de détention',
-    '',
+    '<a class="btn btn-dark btn-sm" href="/pages/patrimoine_actifs.php">Gérer ses actifs</a>',
     'Accès réservé'
 ) ?>
+
+
+<?php if (!$persoPret): ?>
+  <div class="alert alert-warning">Pour la vue complète de son patrimoine (placements, crypto, métaux, montres, évolution),
+    passez la migration <code>033_patrimoine_personnel.sql</code> dans phpMyAdmin.</div>
+<?php else: ?>
+
+<div class="kpi-grid">
+  <?= kpi('Patrimoine net', montant_ou_tiret($synthese['net']), [
+        'hero' => true, 'icon' => 'pie',
+        'foot' => ($varCourbe !== null ? delta_eur($varCourbe, 'sur ' . $periodesCourbe[$periodeCourbe][0]) : '<span>La courbe se remplit jour après jour</span>'),
+      ]) ?>
+  <?= kpi('Ses actifs personnels', montant_ou_tiret($synthese['actifs_perso']), [
+        'icon' => 'wallet', 'href' => '/pages/patrimoine_actifs.php',
+        'foot' => '<span>' . $synthese['nb_actifs'] . ' ligne' . ($synthese['nb_actifs'] > 1 ? 's' : '') . ' · gérer</span>',
+      ]) ?>
+  <?= kpi('Sa part des sociétés', montant_ou_tiret($synthese['parts_societes']), [
+        'icon' => 'building',
+        'foot' => '<span>Trésorerie ' . eur($synthese['societes']['tresorerie']) . ' + immobilier net ' . eur($synthese['societes']['immo_net']) . '</span>',
+      ]) ?>
+  <?= kpi('Dettes personnelles', montant_ou_tiret($synthese['dettes_perso'] > 0 ? -$synthese['dettes_perso'] : 0.0), [
+        'icon' => 'key', 'foot' => '<span>Hors prêts des sociétés</span>',
+      ]) ?>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        Évolution du patrimoine net
+        <span class="d-flex gap-1">
+          <?php foreach ($periodesCourbe as $cle => [$lib]): ?>
+            <a class="btn btn-sm <?= $periodeCourbe === $cle ? 'btn-dark' : 'btn-outline-dark' ?>" href="?<?= h(http_build_query(array_filter(['courbe' => $cle, 'seuil' => $seuil !== 'tout' ? $seuil : null, 'famille' => $famille !== 'tout' ? $famille : null]))) ?>"><?= h($lib) ?></a>
+          <?php endforeach; ?>
+        </span>
+      </div>
+      <div class="card-body">
+        <?php if (count($photos) < 2): ?>
+          <p class="text-muted mb-0">Une photo du patrimoine est prise chaque jour : la courbe apparaîtra dès demain.</p>
+        <?php else: ?>
+          <div class="chart-box"><canvas id="chartPatrimoine"></canvas></div>
+        <?php endif; ?>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header">Répartition</div>
+      <div class="card-body">
+        <?php $totalRep = array_sum(array_filter($synthese['par_categorie'], fn($v) => $v > 0)); ?>
+        <?php if ($totalRep <= 0): ?>
+          <p class="text-muted mb-0">Rien à répartir pour l'instant. <a href="/pages/patrimoine_actifs.php">Ajouter ses actifs</a>.</p>
+        <?php else: foreach ($synthese['par_categorie'] as $cat => $v): if ($v <= 0) continue; $pct = $v / $totalRep * 100; ?>
+          <div class="mb-2">
+            <div class="d-flex justify-content-between small">
+              <span><?= h($cat === 'societes' ? 'Part des sociétés du groupe' : patrimoine_categorie_libelle($cat)) ?></span>
+              <span class="num"><?= eur($v) ?> · <?= pourcent($pct, $pct < 10 ? 1 : 0) ?></span>
+            </div>
+            <div class="progress" style="height:6px"><div class="progress-bar" style="width:<?= round($pct, 1) ?>%"></div></div>
+          </div>
+        <?php endforeach; endif; ?>
+      </div>
+    </div>
+  </div>
+</div>
+
+<?php if ($synthese['performance']): ?>
+<div class="card mb-4">
+  <div class="card-header">Performance de ses placements <span class="card-hint">Valeur actuelle face au prix payé</span></div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table mb-0 align-middle">
+        <thead><tr><th>Actif</th><th>Catégorie</th><th class="text-end">Prix de revient</th><th class="text-end">Valeur</th><th class="text-end">Plus-value</th><th class="text-end">%</th></tr></thead>
+        <tbody>
+        <?php foreach ($synthese['performance'] as $p): ?>
+          <tr>
+            <td><?= h($p['nom']) ?><?php if ($p['etablissement']): ?><div class="small text-muted"><?= h($p['etablissement']) ?></div><?php endif; ?></td>
+            <td class="small"><?= h(patrimoine_categorie_libelle($p['categorie'])) ?></td>
+            <td class="text-end num"><?= eur((float) $p['prix_revient']) ?></td>
+            <td class="text-end num fw-semibold"><?= eur((float) $p['valeur']) ?></td>
+            <td class="text-end"><?= delta_eur($p['plus_value']) ?></td>
+            <td class="text-end"><?= delta($p['plus_value_pct']) ?></td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
+
+<?php if (count($photos) >= 2): ?>
+<script>
+new Chart(document.getElementById('chartPatrimoine'), {
+  type: 'line',
+  data: {
+    labels: <?= json_encode(array_map(fn($p) => date('d/m/Y', strtotime($p['jour'])), $photos)) ?>,
+    datasets: [{ label: 'Patrimoine net', data: <?= json_encode(array_map(fn($p) => (float) $p['net'], $photos)) ?>,
+      borderColor: ADHUB.colors.blue, backgroundColor: ADHUB.colors.blueSoft, fill: true, tension: .25, pointRadius: 0 }]
+  },
+  options: {
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (x) { return ' ' + ADHUB.eur(x.raw); } } } },
+    scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } },
+              y: { ticks: { callback: function (v) { return ADHUB.eurShort(v); } } } }
+  }
+});
+</script>
+<?php endif; ?>
+
+<h2 class="h5 mt-2 mb-3">Sa part des sociétés du groupe</h2>
+<?php endif; ?>
 
 <?php if (!$racine): ?>
   <div class="alert alert-warning">La fiche « ARNAUD DUVIVIER » est introuvable. Passez la migration <code>026_organigramme_2026.sql</code>.</div>

@@ -143,7 +143,7 @@ $assetV = @filemtime(__DIR__ . '/../assets/adhub.css') ?: 1;
       <?php endif; ?>
 
       <?php if (voit_patrimoine()): ?>
-        <a href="/pages/patrimoine.php" class="<?= $navPage === 'patrimoine' ? 'active' : '' ?>">
+        <a href="/pages/patrimoine.php" class="<?= in_array($navPage, ['patrimoine', 'patrimoine_actifs'], true) ? 'active' : '' ?>">
           <?= icon('pie', 16) ?> Patrimoine
         </a>
       <?php endif; ?>
